@@ -38,7 +38,9 @@ xcrun simctl list devices available
 bash scripts/fixtures/preview-simulator.sh <Apple-TV-simulator-UDID>
 ```
 
-This builds/installs the Debug simulator app and opens Simulator. Keep the terminal
+This builds/installs the Debug simulator app and opens Simulator. The script was
+verified through successful build, installation and process launch on 4 December;
+foreground inspection was unavailable because the Mac was locked. Keep the terminal
 running while browsing. Use Simulator's tvOS remote/keyboard controls to navigate
 Owned series → Owned series 2 → S2 E2 → Owned peer fixture. The second episode is
 green generated video; use Back to stop and return. Ctrl-C stops the preview's
@@ -67,6 +69,7 @@ The 4 December qualification found and fixed two concrete integration failures:
 | Fifteen standalone UI journeys | Initial run `7a17fb1d46974aa6b35e71d0d6dca8de`: fourteen passed, subtitle case failed. Retained as failure evidence. |
 | Subtitle regression after fixes | `b07bc8d355544911bc5dabdf9a57a302`: passes, including visible captions, Off, reselection and preserved playback position. |
 | Live Cinemeta through simulator Core | `8f81a85197e94e199b9e1c8a5da3b24a`: public manifest, catalogue and matching metadata pass; no account or media download. |
+| Final complete playback journey | `2bd89c85a3994e4abab63bec50deb952`: all 15 pass in 515.654 seconds on `1f608e83b0c0fa0c967b39663c7559fdeed4af43`, with identical source digest before/after. Includes actual peer playback, subtitle off/on, Home interruption, process relaunch and abrupt termination. |
 | Simulator unit suite | `9c6bc8e3e53e4dfda97bfdc1fa25f872`: 86 tests pass with the owned fixture peer; identical source digest before/after. |
 | Account UI journey | `387afbba8a454150b265c1d466b674af`: all four synthetic account scenarios pass. |
 | Native Core suite | `e007042a1cbd4925ab930210a1c0125a`: 123 tests pass; final socket-fixture header parsing also passes in `a00fa9fc3da84d7292ef01c5b69799e0`. |

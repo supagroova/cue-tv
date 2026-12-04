@@ -178,5 +178,7 @@ raw tokens, configured tracker URLs/passkeys or private library snapshots.
 Signed install, renewal, same-identity upgrade, removal behavior, final binary
 notices/source manifest, physical help/accessibility review and independent
 playback remain unverified or unfinished. The user must ultimately be able to
-launch, watch, resume and recover without developer assistance. Until the original
-plan's evidence supports that outcome, this phase and the stack are not merge-ready.
+launch, watch, resume and recover without developer assistance. These remain personal-release qualifications. Under the 4 December simulator-first
+decision, development merge readiness is assessed separately using the simulator/host
+results, green CI and remaining limitations in [MERGE-READINESS.md](MERGE-READINESS.md).
+No signed release or physical qualification is claimed.
