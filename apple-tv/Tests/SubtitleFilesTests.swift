@@ -4,6 +4,16 @@ import Testing
 @testable import SittingRoomTV
 
 @Suite struct SubtitleFilesTests {
+    @Test func plainWebVTTPreservesCueTimesTextAndOverlapAsSubRip() {
+        let input = "WEBVTT\r\n\r\nfirst\r\n00:01.250 --> 00:36.000\r\nFirst line\r\nSecond line\r\n\r\n00:00:02.000 --> 00:00:04.500\r\nOverlapping cue\r\n"
+        #expect(SubtitleFiles.basicWebVTTAsSubRip(input) == "1\n00:00:01,250 --> 00:00:36,000\nFirst line\nSecond line\n\n2\n00:00:02,000 --> 00:00:04,500\nOverlapping cue\n")
+    }
+    @Test func richOrInvalidWebVTTIsNotLossilyConverted() {
+        for body in ["00:00.000 --> 00:03.000 align:start\nPositioned", "00:00.000 --> 00:03.000\n<i>Styled</i>", "00:00.000 --> 00:03.000\nA &amp; B", "00:00.000 --> 00:00.000\nEmpty duration", "00:70.000 --> 01:00.000\nInvalid time", "STYLE\n::cue {color:red}", "NOTE comment"] {
+            #expect(SubtitleFiles.basicWebVTTAsSubRip("WEBVTT\n\n" + body) == nil)
+        }
+    }
+
     @MainActor @Test func closeCancelsDiscoveryAndRejectsItsLateResult() async throws {
         let model = PlaybackSubtitlesModel()
         var started = false
@@ -87,8 +97,8 @@ import Testing
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let files = try SubtitleFiles(root: root)
         let url = try await files.load(fixture.url("good"))
-        #expect(url.pathExtension == "vtt")
-        #expect(try String(contentsOf: url, encoding: .utf8) == "WEBVTT\n\n00:00:00.000 --> 00:00:10.000\nOwned captions\n")
+        #expect(url.pathExtension == "srt")
+        #expect(try String(contentsOf: url, encoding: .utf8) == "1\n00:00:00,000 --> 00:00:10,000\nOwned captions\n")
         #expect(try await files.load(fixture.url("good")) == url)
         try await files.stop()
         #expect(!FileManager.default.fileExists(atPath: root.path))

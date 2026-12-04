@@ -1,0 +1,18 @@
+# Explicit live-service qualification. Never included by routine CI/project.yml.
+include:
+  - project.yml
+targets:
+  SittingRoomTVLiveTests:
+    type: bundle.unit-test
+    platform: tvOS
+    sources: [LiveTests]
+    dependencies: [{target: SittingRoomTV}]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  CueTVLive:
+    build:
+      targets: {SittingRoomTV: all, SittingRoomTVLiveTests: [test]}
+    test:
+      targets: [SittingRoomTVLiveTests]

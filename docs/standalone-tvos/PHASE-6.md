@@ -1,10 +1,12 @@
 # Phase 6 — full-app qualification
 
-Status: preparation in progress; **not qualified and not merge-ready**. This branch
-stacks on `codex/tvos-phase-5`. Starting the matrix does not waive unresolved gates
-in phases 0–5. The [PRD](PRD.md) and [implementation plan](IMPLEMENTATION-PLAN.md#stage-6--qualify-the-full-app-on-a2737)
-remain authoritative. Routine CI proves builds and bounded automated checks;
-physical qualification is manual and must not become a long per-push CI job.
+Status: simulator-first development merge preparation; **physical qualification pending**.
+This branch stacks on `codex/tvos-phase-5`. The user explicitly deferred hardware
+testing on 4 December 2026 until the complete UI can be used. The matrix below is
+retained unchanged as the later personal-release checklist; its unrun device rows
+do not block merging simulator-validated development work. See
+[current merge evidence](MERGE-READINESS.md). Routine CI remains bounded; long
+playback and physical qualification do not become per-push jobs.
 
 ## Identity and entry requirements
 

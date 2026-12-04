@@ -44,3 +44,6 @@ mod sync_scheduler;
 mod sync_session_tests;
 
 mod reauth;
+
+#[cfg(test)]
+mod environment_redirect_tests;

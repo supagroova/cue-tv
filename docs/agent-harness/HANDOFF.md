@@ -1088,3 +1088,46 @@ Current uploaded heads3291553/59c4310/7468c93 still have live Apple simulator jo
 ### 2026-11-21 — cache Android dependencies after repeated Maven rate limits
 
 PR15Android run44834434998 failed before compilation with MavenCentralHTTP429; raw log is local at phase7.agent-work/android-136627141009.log. Earlier PR16 run44832713178 passed unchanged on retry. The Android workflow had no dependency cache. Enabled Gradle caching through its existing exact-pinned setup-java action, fingerprinting Gradle scripts/properties, wrapper properties, version catalogues and lockfiles. Verified support against the README at that action revision. No library/action revision, build or test selection changed. This should reduce repeated Maven requests on warm runs; cache restoration and measured runtime improvement still need actual CI evidence. Never claim it eliminates first-run or upstream rate-limit failures.
+
+## 4 December 2026 — simulator-first merge and visible UI
+
+The user explicitly changed development sequencing: finish simulator validation and
+prepare the phase PR stack to merge; retain physical Apple TV checks as pending
+until the full UI can be used. `MERGE-READINESS.md` is the current merge decision;
+PRD/plan and phase5/6/7 status headers link it. Do not reintroduce physical pairing
+as a development-merge blocker or describe this as a qualified signed release.
+
+Current work is isolated in phase7; root APPLE-CI.md/HANDOFF.md edits are untouched.
+Added retained UI-tour attachments and an interactive owned-fixture simulator preview
+script. Exported original screenshots remain local in `.agent-work/ui-tour/` to
+avoid adding about 24 MiB of screenshots to every clone. Shared an actual episode
+selection screenshot with the user; the interface is functional native text lists.
+
+Qualification exposed two failures. Full15 journey run7a17fb1d46974aa6b35e71d0d6dca8de
+passed14 cases but failed the subtitle case. The screenshot showed initial captions;
+the old lossy 480x270 pixel detector counted only11 white pixels after downsampling.
+Original-resolution detection preserved the same on/off assertions and exposed an
+actual Off→On long-cue failure (a6c3fc9f86564d2bb597871f41007977). Waiting for track
+selection before seeking did not fix it (6b4bc491bbba4ef0b6187c1826536b85); that change
+was removed completely. The inspected VLC WebVTT demux index selects the next cue
+boundary; its SubRip path retains the preceding cue. Normalize only plain timed-text
+WebVTT to SubRip, preserving cue times/overlap/text and keeping rich input unchanged.
+Focused UIb07bc8d355544911bc5dabdf9a57a302 passes caption-on/off/reselect and position.
+New pure conversion cases plus the existing HTTP/cache test cover the file format
+change. A transient empty video frame makes the pixel predicate retry, not an
+unconditional XCTUnwrap failure during asynchronous layout.
+
+Live simulator probe32f4b4f03b2e4ce58160b9391ac77855 reached Cinemeta's manifest but
+failed its catalogue. A real307 points to cinemeta-catalogs.strem.io; Core denied all
+redirects. Added a separate bounded resource GET/HEAD client, no Referer, no HTTPS
+downgrade, no credential-bearing redirect target or cross-origin cleartext follow.
+Account writes keep the non-redirecting client. No dependency pins, TLS validation
+or network-protection settings changed. Real-socket red ead8de9c08274b9cb76977c8395071e3
+then green3f2f10c188de47bc89aa5e8858aad7dc; full Core123 tests e007042a1cbd4925ab930210a1c0125a
+pass. Final header-complete socket fixture a00fa9fc3da84d7292ef01c5b69799e0 passes.
+Live simulator8f81a85197e94e199b9e1c8a5da3b24a now passes manifest/catalogue/matching
+metadata without account or media access. The earlier Mac CLI failure remains an
+unresolved environment observation, not a reason to ignore this target evidence.
+The separate project-live.yml/test target is absent from routine CI.
+
+The first broad unit invocation (`37fa909e4a344b408d0b04d57f36e47e`) lacked the required local peer and failed three peer-dependent tests. The new `check-simulator.sh` wrapper owns that peer, matching CI setup. Its stable-tree rerun (`9c6bc8e3e53e4dfda97bfdc1fa25f872`) passes all 86 unit tests. The separate synthetic account UI run (`387afbba8a454150b265c1d466b674af`) passes all four cases. No failing assertion was removed or relaxed.

@@ -89,9 +89,53 @@ actor SubtitleFiles {
         let isVTT = trimmed.hasPrefix("WEBVTT\n") || trimmed.hasPrefix("WEBVTT\r\n")
         let isSRT = trimmed.range(of: #"^\d+\r?\n\d{2}:\d{2}:\d{2},\d{3} --> "#, options: .regularExpression) != nil
         guard (isVTT || isSRT), trimmed.range(of: #"(?:\d{2}:)?\d{2}:\d{2}[.,]\d{3}\s+-->\s+(?:\d{2}:)?\d{2}:\d{2}[.,]\d{3}"#, options: .regularExpression) != nil else { throw Failure.unsupported }
-        let file = root.appendingPathComponent(UUID().uuidString).appendingPathExtension(isVTT ? "vtt" : "srt")
-        try data.write(to: file, options: .atomic)
+        // The pinned VLC WebVTT demuxer seeks to the next cue boundary, losing
+        // an already-active long cue on track reselection. SubRip retains it.
+        // Normalize only plain timed text; preserve richer WebVTT byte-for-byte.
+        let normalized = isVTT ? Self.basicWebVTTAsSubRip(trimmed) : nil
+        let payload = normalized.map { Data($0.utf8) } ?? data
+        guard payload.count <= byteLimit else { throw Failure.tooLarge }
+        let file = root.appendingPathComponent(UUID().uuidString).appendingPathExtension(isVTT && normalized == nil ? "vtt" : "srt")
+        try payload.write(to: file, options: .atomic)
         return file
+    }
+    nonisolated static func basicWebVTTAsSubRip(_ text: String) -> String? {
+        let blocks = text.replacingOccurrences(of: "\r\n", with: "\n")
+            .components(separatedBy: "\n\n").filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        guard blocks.first == "WEBVTT", blocks.count > 1 else { return nil }
+        var result: [String] = []
+        for block in blocks.dropFirst() {
+            var lines = block.components(separatedBy: "\n")
+            if let first = lines.first, first == "NOTE" || first.hasPrefix("NOTE ") || first.hasPrefix("NOTE\t") { continue }
+            guard !lines.isEmpty, !["STYLE", "REGION"].contains(lines[0]) else { return nil }
+            if !lines[0].contains(" --> ") { lines.removeFirst() } // Optional cue identifier.
+            guard lines.count >= 2 else { return nil }
+            let times = lines.removeFirst().components(separatedBy: " --> ")
+            guard times.count == 2, let start = webVTTTime(times[0]), let end = webVTTTime(times[1]), end > start else { return nil }
+            let body = lines.joined(separator: "\n").trimmingCharacters(in: .newlines)
+            guard !body.isEmpty, !body.contains("<"), !body.contains("&") else { return nil }
+            func stamp(_ value: Int) -> String {
+                String(format: "%02d:%02d:%02d,%03d", value / 3_600_000, value / 60_000 % 60, value / 1000 % 60, value % 1000)
+            }
+            result.append("\(result.count + 1)\n\(stamp(start)) --> \(stamp(end))\n\(body)\n")
+        }
+        return result.isEmpty ? nil : result.joined(separator: "\n")
+    }
+    nonisolated private static func webVTTTime(_ text: String) -> Int? {
+        let parts = text.split(separator: ":", omittingEmptySubsequences: false)
+        guard parts.count == 2 || parts.count == 3 else { return nil }
+        let seconds = parts.last!.split(separator: ".", omittingEmptySubsequences: false)
+        guard seconds.count == 2, seconds[0].count == 2, seconds[1].count == 3 else { return nil }
+        func number(_ digits: Substring) -> Int? {
+            guard !digits.isEmpty, digits.allSatisfy({ $0 >= "0" && $0 <= "9" }) else { return nil }
+            return Int(digits)
+        }
+        let hours = parts.count == 3 ? number(parts[0]) : 0
+        guard let hours, hours <= 9999, parts[parts.count - 2].count == 2,
+              let minutes = number(parts[parts.count - 2]), minutes < 60,
+              let seconds = number(seconds[0]), seconds < 60,
+              let milliseconds = number(parts.last!.split(separator: ".")[1]) else { return nil }
+        return ((hours * 60 + minutes) * 60 + seconds) * 1000 + milliseconds
     }
     deinit {
         active?.cancel(); session.invalidateAndCancel()

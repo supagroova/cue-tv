@@ -1,8 +1,10 @@
 # Phase 7 — personal release and handover
 
-Status: handover implementation in progress; **no qualified signed release**. Branch
-`codex/tvos-phase-7` stacks on phase 6. Neither this checklist nor green CI waives
-[phase 6 qualification](PHASE-6.md) or unresolved earlier gates.
+Status: simulator-first development handover; **no qualified signed release**.
+Branch `codex/tvos-phase-7` stacks on phase 6. Per the user's 4 December 2026
+instruction, device qualification is pending rather than a development-merge gate.
+The signed-candidate and binary source/notice work below remains explicitly open
+for personal release. See [current merge evidence](MERGE-READINESS.md).
 
 ## Candidate record and reproducibility
 
