@@ -8,6 +8,7 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
     @MainActor func testSelectedEpisodePlaysFromPeerAndCloses() throws { try journey(play: true, resume: true) }
     @MainActor func testHomeInterruptionReturnsToSourceAndPreservesResume() throws { try journey(play: true, resume: true, background: true) }
     @MainActor func testPeriodicProgressSurvivesAbruptTermination() throws { try journey(play: true, resume: true, relaunch: true, abrupt: true) }
+    @MainActor func testFailedPlaybackSaveRetainsErrorUntilRepairAndResumesAfterRelaunch() throws { try journey(play: true, resume: true, relaunch: true, saveFailure: true) }
     @MainActor func testProgressSurvivesProcessRelaunch() throws { try journey(play: true, resume: true, relaunch: true) }
     @MainActor func testStreamSubtitleAppearsAndCanBeTurnedOff() throws { try journey(play: true, captions: true) }
     @MainActor func testSeasonFilterPreservesEpisodeSelectionAndBackFocus() throws { try journey(play: false, filterSeason: true) }
@@ -162,17 +163,32 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
         XCTAssertEqual(search.value as? String, query)
     }
     @MainActor func testEpisodeWatchedControlChangesOnlySelectedEpisodeAndPreservesBackFocus() throws { try journey(play: false, watched: true) }
+    @MainActor private func changeStorage(_ action: String, namespace: String) throws {
+        let name = "cue.journey.storage.\(action).\(namespace)"
+        let done = expectation(description: "Filesystem \(action) acknowledged")
+        let observer = Unmanaged.passUnretained(done).toOpaque()
+        let acknowledgement = CFNotificationName((name + ".done") as CFString)
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), observer,
+            { _, pointer, _, _, _ in
+                guard let pointer else { return }
+                Unmanaged<XCTestExpectation>.fromOpaque(pointer).takeUnretainedValue().fulfill()
+            }, acknowledgement.rawValue, nil, .deliverImmediately)
+        defer { CFNotificationCenterRemoveObserver(CFNotificationCenterGetDarwinNotifyCenter(), observer, acknowledgement, nil) }
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName(name as CFString), nil, nil, true)
+        waitForExpectations(timeout: 5)
+    }
     @MainActor private func captureScreen(_ app: XCUIApplication, named name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
     }
-    @MainActor private func journey(play: Bool, resume: Bool = false, background: Bool = false, relaunch: Bool = false, abrupt: Bool = false, captions: Bool = false, filterSeason: Bool = false, watched: Bool = false) throws {
+    @MainActor private func journey(play: Bool, resume: Bool = false, background: Bool = false, relaunch: Bool = false, abrupt: Bool = false, captions: Bool = false, filterSeason: Bool = false, watched: Bool = false, saveFailure: Bool = false) throws {
         let app = XCUIApplication()
         app.launchEnvironment["CUE_JOURNEY_FIXTURE"] = "1"
         if relaunch { app.launchEnvironment["CUE_JOURNEY_STORAGE"] = UUID().uuidString }
         if abrupt { app.launchEnvironment["CUE_JOURNEY_ABRUPT_EXIT"] = "1" }
+        if saveFailure { app.launchEnvironment["CUE_JOURNEY_SAVE_FAILURE"] = "1" }
         let captureTour = play && resume && !background && !relaunch
         defer {
             if relaunch {
@@ -299,7 +315,27 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
             }
             XCTAssertTrue(app.buttons["Close"].hasFocus)
             let lastVisibleSeconds = try XCTUnwrap(Int(clock.label.dropLast()))
-            if abrupt {
+            if saveFailure {
+                let namespace = try XCTUnwrap(app.launchEnvironment["CUE_JOURNEY_STORAGE"])
+                try changeStorage("fail", namespace: namespace)
+                XCUIRemote.shared.press(.menu)
+                let error = app.staticTexts["source-accounting-error"]
+                XCTAssertTrue(error.waitForExistence(timeout: 10))
+                XCTAssertFalse(app.otherElements["vlc-video-surface"].exists, "Save failure stops the decoder")
+                XCTAssertFalse(source.hasFocus, "Failed save must not return focus to the source")
+                let retry = app.buttons["Retry saving and close"]
+                XCTAssertTrue(retry.exists)
+                for _ in 0..<4 where !retry.hasFocus { XCUIRemote.shared.press(.up) }
+                XCTAssertTrue(retry.hasFocus)
+                XCUIRemote.shared.press(.select)
+                XCTAssertTrue(error.waitForExistence(timeout: 5))
+                XCTAssertFalse(source.hasFocus, "Retry while storage is unavailable must retain the error screen")
+                captureScreen(app, named: "Playback save failure and retry")
+                try changeStorage("restore", namespace: namespace)
+                for _ in 0..<4 where !retry.hasFocus { XCUIRemote.shared.press(.up) }
+                XCTAssertTrue(retry.hasFocus)
+                XCUIRemote.shared.press(.select)
+            } else if abrupt {
                 let namespace = try XCTUnwrap(app.launchEnvironment["CUE_JOURNEY_STORAGE"])
                 CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
                     CFNotificationName("cue.journey.kill.\(namespace)" as CFString), nil, nil, true)

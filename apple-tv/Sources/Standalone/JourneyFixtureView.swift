@@ -12,6 +12,7 @@ struct JourneyFixtureView: View {
     @State private var cleared = false
     #if targetEnvironment(simulator)
     @State private var interruptionRegistered = false
+    @State private var storageFault: PlaybackJourneyStorageFault?
     #endif
     var body: some View {
         Group {
@@ -32,6 +33,9 @@ struct JourneyFixtureView: View {
                         .appendingPathComponent("CueJourneyTests", isDirectory: true)
                     let storage = CoreStorage.account(id: id, root: root)
                     if environment["CUE_JOURNEY_CLEAR_STORAGE"] == "1" {
+                        #if targetEnvironment(simulator)
+                        try PlaybackJourneyStorageFault.restore(directory: root.appendingPathComponent(id.uuidString.lowercased()))
+                        #endif
                         try await storage.removeUnopenedAccount()
                         cleared = true
                         return
@@ -46,7 +50,13 @@ struct JourneyFixtureView: View {
                         interruptionRegistered = true
                     }
                     #endif
-                    service = NativeCoreService(persistence: try await storage.prepare())
+                    let persistence = try await storage.prepare()
+                    #if targetEnvironment(simulator)
+                    if environment["CUE_JOURNEY_SAVE_FAILURE"] == "1" {
+                        storageFault = PlaybackJourneyStorageFault(directory: persistence.directory, namespace: id)
+                    }
+                    #endif
+                    service = NativeCoreService(persistence: persistence)
                 } else { service = NativeCoreService() }
                 owner = service
                 try await service.start()
@@ -72,6 +82,52 @@ struct JourneyFixtureView: View {
                 try? await owner?.stop()
                 failed = true
             }
+        }
+    }
+}
+#endif
+
+#if DEBUG && targetEnvironment(simulator)
+/// Real filesystem failure restricted to a randomly namespaced simulator fixture.
+nonisolated private final class PlaybackJourneyStorageFault {
+    let directory: URL
+    let failName: CFNotificationName
+    let restoreName: CFNotificationName
+    init(directory: URL, namespace: UUID) {
+        self.directory = directory
+        failName = CFNotificationName("cue.journey.storage.fail.\(namespace.uuidString)" as CFString)
+        restoreName = CFNotificationName("cue.journey.storage.restore.\(namespace.uuidString)" as CFString)
+        for name in [failName, restoreName] {
+            CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), Unmanaged.passUnretained(self).toOpaque(),
+                { _, observer, name, _, _ in
+                    guard let observer, let name else { return }
+                    let fault = Unmanaged<PlaybackJourneyStorageFault>.fromOpaque(observer).takeUnretainedValue()
+                    do {
+                        if name == fault.failName {
+                            let held = fault.directory.appendingPathExtension("held")
+                            try FileManager.default.moveItem(at: fault.directory, to: held)
+                            try Data("owned fixture storage fault".utf8).write(to: fault.directory)
+                        } else { try PlaybackJourneyStorageFault.restore(directory: fault.directory) }
+                        // Acknowledgement follows the actual filesystem operation, not a timer.
+                        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName(((name.rawValue as String) + ".done") as CFString), nil, nil, true)
+                    } catch { /* No acknowledgement: the test must fail rather than assume injection. */ }
+                }, name.rawValue, nil, .deliverImmediately)
+        }
+    }
+    static func restore(directory: URL) throws {
+        let held = directory.appendingPathExtension("held")
+        guard FileManager.default.fileExists(atPath: held.path) else { return }
+        if FileManager.default.fileExists(atPath: directory.path) {
+            guard try Data(contentsOf: directory) == Data("owned fixture storage fault".utf8) else {
+                throw CoreStorage.Failure.unsafeDirectory
+            }
+            try FileManager.default.removeItem(at: directory)
+        }
+        try FileManager.default.moveItem(at: held, to: directory)
+    }
+    deinit {
+        for name in [failName, restoreName] {
+            CFNotificationCenterRemoveObserver(CFNotificationCenterGetDarwinNotifyCenter(), Unmanaged.passUnretained(self).toOpaque(), name, nil)
         }
     }
 }

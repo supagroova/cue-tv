@@ -1,0 +1,40 @@
+{
+  "scope": "Simulator playback-save failure and recovery through production UI, real Core encrypted storage and owned torrent peer",
+  "source_base": "9e2f9bb441fe4d6d474d74d4acbc61749c3110e8",
+  "tested_content_sha256": "fd889393a046574b4780af14b52599a5456135dcacd5215f41db9b68eaff1e0c",
+  "fault": "Move randomly namespaced fixture storage aside and replace its directory with an owned marker file; acknowledge only after filesystem mutation. Restore before scoped cleanup. Hook is Debug simulator-only.",
+  "green_receipts": [
+    "d97cd5fd9b1946b9ad0c8ed50867d7e0",
+    "0e852680b18c48ffb2e5c35059094459"
+  ],
+  "mutation_red": {
+    "receipt": "688d7be979d24ff7916ea92f726c9c62",
+    "change": "Temporarily ignore failed accounting close when deciding whether to dismiss",
+    "observed": "Missing save-error screen and Retry control; source regained focus",
+    "restoration": "Production SourcePlaybackView restored byte-for-byte before final green and device build"
+  },
+  "setup_failures": [
+    "09305a8c1b574ba9a7727da38a17ce78: unavailable notify_post API",
+    "7756bab492ee4163af6662cfad2b8371: C callback captured dynamic Self",
+    "3b6dd40fb8fb4364bc526aae0310cec0: invalid assertion that underlying sheet content disappears from accessibility tree; corrected to focus retention"
+  ],
+  "verified": [
+    "Actual decoded peer playback before injection",
+    "Error screen and stopped decoder after failed save",
+    "Remote-focused Retry while unavailable retains error flow",
+    "Repair and retry closes and restores source focus",
+    "Process relaunch restores saved position within 15-second tolerance and decodes again",
+    "Restart begins from zero; final fixture storage cleanup succeeds"
+  ],
+  "device_build_receipt": "a1f2c41b3ffc4f6a97c653f7fec32ad8",
+  "device_bundle_fault_hook_absent": true,
+  "visual_review": {
+    "sha256": "032759efa3913d84b5140744141be23a310abba566fbe468d195c5c43117536d",
+    "result": "Readable save error, focused Retry saving and close, separate Close control; no clipping"
+  },
+  "limits": [
+    "Not physical interruption or disk-full qualification",
+    "One deterministic storage fault, not exhaustive native timeout/fault injection",
+    "Opt-in journey; routine CI unchanged"
+  ]
+}

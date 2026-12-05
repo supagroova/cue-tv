@@ -67,7 +67,7 @@ The pending library title uploads, remains browsable and is removed with account
 state on sign-out. All four account UI journeys and their independent HTTP counts
 pass. This qualifies credential-save recovery, not playback-save failure UI.
 
-Remaining work includes live-service qualification, ambiguous operation timeout reconciliation, playback-save failure UI and physical interruption
+Remaining work includes live-service qualification, ambiguous operation timeout reconciliation and physical interruption
 coverage, physical cache-purge recovery, and broader console privacy qualification.
 Simulator composites now qualify pending-journal sign-out with held HTTP and failed
 filesystem cleanup/retry, plus repeated peer transfer after disposable-cache deletion
@@ -79,6 +79,17 @@ proves that all OS crash reports or third-party output are private.
 The sections below are chronological implementation records. Their statements of
 “next” work or missing APIs describe the date of each slice, not the current state.
 Use the latest [handoff entries](../agent-harness/HANDOFF.md) for subsequent evidence.
+
+## Playback-save recovery UI — 5 December
+
+The opt-in `testFailedPlaybackSaveRetainsErrorUntilRepairAndResumesAfterRelaunch`
+now exercises a real isolated filesystem failure during owned-peer playback. It
+verifies the error screen, stopped decoder, focused retry, recovery after storage
+repair, source-focus restoration and durable resume after process relaunch. The
+production save/dismiss logic required no change. Temporarily ignoring failed save
+receipts caused this test to fail; restoring the guard passes. The Debug simulator
+fault hook is absent from the device bundle. See the [evidence record](evidence/playback-save-ui-2026-12-05.json).
+Physical storage/interruption behavior and broader timeout faults remain pending.
 
 ## Opt-in account-recovery UI journey
 
