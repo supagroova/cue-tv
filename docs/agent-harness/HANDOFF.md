@@ -908,6 +908,12 @@ PHASE-6.md now maps all stage6 mandatory experiments to18 named rows with exact 
 
 Next: finish monitoring phase5 CI, push its two queued commits and verify PR13 remote blobs; commit/push this phase6 matrix and open its own draft PR with only the phase6 diff. Then implement release hardening and continue unresolved phase5/earlier software gates. Phase7 still needs its own branch/PR and release deliverables. Physical qualification/install remains deferred, so stack completion is unproven.
 
+### 2026-11-20 — phase 7 handover preparation
+
+Created .agent-work/phase7 on codex/tvos-phase-7 from phase6 commit7a3d41b. Replaced stale LOCAL-BUILD.md claims about an extracted snapshot/mandatory Android backend with current standalone source, pinned tool prerequisites, real Make entry points, owned fixture seeder and explicit Debug/unsigned output. Retained the dated16November baseline paragraph and SOURCE-MANIFEST provenance link; that old manifest is not a release-binary inventory. PHASE-7.md defines candidate/source/dependency/notices records, same-identity install/upgrade/renewal/removal protocol and remaining in-app cache/upload help. No physical or release success claimed.
+
+Validated commands against apple.sh/Makefile/setup-apple and local signing example; make check19 and whitespace checks pass. These are documentation changes; no product build repeated. Phase7 remains preparation, not complete. Current af59595 CI native/device136558847238passed4m46, Android44814397506passed5m26, simulator136558846486still active. Await that run before uploading queued phase5base157e186, phase6matrix7a3d41b and phase7 preparation, opening a draft PR for each new branch and attaching the URLs. Base/heads must be phase5→phase6→phase7. Then continue release hardening, remaining phase5 software gates and actual release artifacts; physical testing remains deferred.
+
 ### 2026-11-20 — phase 6 unsigned Release build and ATS cleanup
 
 Added make apple-release-build / apple.sh release-build: explicit Xcode Release, generic tvOS device, no signing, no simulator destination required. Wrapper boundary regression first failed with unsupported-action exit2, then passed with exact Release/device/unsigned arguments; existing combined-test assertions retained. Device CI replaces its Debug build with this Release build and checks the actual packaged plist/executable. No second device build or long routine test added. Native archives still use the existing Cargo development profile; do not call this fully optimized native Release.
@@ -920,6 +926,92 @@ PR15 Android44815971782 attempt1 failed before compilation resolving Maven artif
 
 This phase6 commit still needs push after current PR15 run finishes, PR15 title/body update and remote blob verification, then merge into phase7 and update its build guide to include unsigned Release. Phase7 remains at7e7ba86/PR16. Root dirty CI/HANDOFF files remain untouched. Physical Q18 and the broader qualification matrix remain unrun; no phase marked complete.
 
+### 2026-11-20 — phase 7 incorporates Release build audit
+
+Merged phase6 commit97c2fd6 into phase7 as9b02dcf, preserving both appended handoff entries and combining the phase6 build status with phase7 preparation in the two documentation conflicts. Updated LOCAL-BUILD.md/PHASE-7.md to include make apple-release-build and accurately distinguish unsigned Xcode Release, existing Cargo development-profile native archives, packaged ATS verification and still-unqualified signing/runtime. All20 harness tests passed after the merge. No product source differs from validated phase6; product builds are inherited, not claimed rerun.
+
+Queued remote updates remain: phase6 at97c2fd6 and this phase7 merge/docs after existing runs complete. Current phase7 base should stay codex/tvos-phase-6, PR16; PR15 should be retitled/described for the actual Release build/audit implementation, not only the matrix. Still required in phase7: actual build/source/dependency manifest tied to its binary, notices/source materials, app help and physical install/upgrade/renewal/removal. Do not treat these docs as final release evidence.
+
+
+### 2026-11-20 — phase 7 in-app help
+
+Home now opens a remote-accessible Help screen explaining watch/resume, current 4 GiB cache/1 GiB reserve, peer sharing and account recovery. Menu dismisses and restores Home focus. The opt-in HelpJourneyTests journey checks navigation and sections without adding a long routine CI test. First behavioral pass05fc913061c54a08bac171dca94185bd exposed a transparent sheet during screenshot review; an opaque background fixes the visible Home bleed-through. Final screenshot .agent-work/help-ui-opaque-evidence/59AE91F6-E587-4EBC-A6BC-2F4AB3D0AECD.png reviewed: all text fits, no bleed-through, Close help focused.
+
+Help and existing sign-in cancellation journeys both pass9d9e96b1906a40f98d30ffa51ca657d8 with stable source fingerprint (19.044 seconds total). Final unsigned Release passes4d9d3afd3d084ab6a67c6aba909ffb88; only documentation changed during that build. Earlier e1dcadbabff847a4b1bb7b8809737032 failed before generation because this shell lacked pinned XcodeGen on PATH; retained failure and reran with repository toolchain. Harness20 passes. Physical readability/VoiceOver and final device-qualified guidance remain unverified.
+
+PR15 current remote checks all pass. PR16 Android retry and native/device now pass; simulator job136564277196 remains live. Phase6 Release build commit97c2fd6 and phase7 updates remain queued for push after that run completes. Preserve root dirty documents. Final source/binary manifest, notices, remaining earlier software gates and physical qualification still prevent merge-readiness.
+
+
+### 2026-11-20 — Release fixture packaging
+
+Actual Release inventory exposed all17 media/torrent/manifest fixture resources despite the Debug-only lab entry point. Added a packaged-app assertion to the existing device CI lane; it first failed on all17 filenames. Release-only EXCLUDED_SOURCE_FILE_NAMES now omits those resources. Final unsigned build6ea24870260248e881751e70574f97c1 passes with stable source identity; executed the exact CI ATS/executable/resource audit locally, passing. Debug retains all17 files with SHA-256 matching their sources. Standard simulator suite646110cff2c34ee8915170a84dbad818 passes; only PHASE-7 documentation changed during this run. Harness20 and diff checks pass. No new long test, dependency or second device build.
+
+Phase6 commit97c2fd6 is pushed on PR15 and all10 changed remote blobs verified; its new CI is running. PR16 old7e7ba86 checks all pass, including simulator136564277196 in21m06 (test/build step13m31; remaining time includes setup/cache). No current review threads exist on implementation PRs3/4/5/6/7/8/13/15/16; review-thread pagination was exhausted. Publish phase7 Help plus this packaging fix next and update PR16 from .agent-work/pr16-update.json; retain draft status. Final source/binary manifest, complete notices/source materials, earlier software gates and physical qualification are still outstanding.
+
+
+### 2026-11-20 — unsigned candidate recorder
+
+Added release-record.py and3 focused inventory/identity tests (23 harness checks pass). It requires a clean pinned checkout, records tool versions, executes make apple-release-build, retains failure receipts/logs, verifies unsigned state, rejects source/private-input drift, copies3 lockfiles and inventories app files/native archives. Private config bytes are not copied; hashes stay local. It rejects symlinks rather than silently following unrecorded dependencies. Incremental provenance is explicit; independent clean-build repeatability and license qualification are not claimed.
+
+Candidate .agent-work/release-candidate-001 succeeded at clean7ee7493 with stable task identity1651cc4f10454521a5ca5abb91c250ce. Records Xcode26.6/SDK26.5/Rust1.100.0/XcodeGen2.46.0,7 packaged files,2 native archive hashes and3 resolution files; independent rehash matched all7 packaged files. No signed/physical release claimed. Keep local private-input evidence out of shared reports.
+
+PR16 native job136576198353 failed before device compilation in checkpoint.rs:31 with AlreadyExists. Raw log retained .agent-work/ci-136576198353.log. Two concurrent tests used PID+timestamp directory names; coarse/equal timestamps can collide. Fix underway in phase5 using an atomic per-process sequence, preserving every checkpoint assertion. Propagate that tested fix through phase6 andphase7 before next push. PR15 and PR16 other live jobs must be observed, not blindly restarted.
+
+
+Checkpoint directory fix now committed4196038 on phase5 and merged into phases6/7. Both concurrent checkpoint journeys passd2fabc17e5b54c68872c2c2d0ba8fd15 with unchanged persistence assertions. The first local commandb9e89503eda7498f92a1ccc2c4899cd2 omitted shared target/debug settings, created a separate1.4GiB target and failed linking with no space; deleted only that newly generated native/cue-core/target and reran with CARGO_TARGET_DIR pointing to the shared cache, CARGO_PROFILE_DEV_DEBUG=0, CARGO_PROFILE_TEST_DEBUG=0, CARGO_INCREMENTAL=0. Remaining disk space is about932MiB; avoid redundant output trees. No production Rust code changed, so device/simulator product evidence remains applicable.
+
+Phase6 remote97c2fd6 is fully green (simulator7m47/native6m36/Android4m25). Phase7 remote100dfa8 has the known checkpoint failure; its remaining jobs were still live. The new tested fix warrants publishing all three updated stack branches; do not retry the defective head unchanged. Candidate recorder commit7ee7493 and its docs also await publication on phase7. Full software/device gate audit remains incomplete.
+
+
+### 2026-11-20 — packaged VLCKit source provenance audit
+
+Inspected actual candidate framework and pinned wrapper, retained the exact wrapper git archive (1,601,146 bytes) under release-candidate-001/vlckit-build-materials, and recorded its SHA-256, packaged framework hash, declared download checksum, build script hash and all 12 patch hashes in evidence/vlckit-provenance-2026-11-20.json. Independently read the archive and verified script/patch contents. The wrapper's TESTEDHASH resolves through the official VideoLAN GitHub mirror to f7caf7922478f6cb7f1654b813d0c462d3e86f4a. The framework contains 4.0.0-dev-39728-gd107c01fbc; that patched changeset is not resolved to the published build's exact source/configuration. Complete contrib source/notices and independent rebuild remain open, not waived by generic LGPL text.
+
+Offline locked tvOS Cargo metadata retained locally: 209 reachable Core and 275 torrent packages including build edges, excluding dev edges. Missing metadata declarations are cue-core/localsearch/stremio-core/stremio-derive/stremio-watched-bitfield and cue-torrent; match their actual source notices rather than inventing licenses. This count is not exact binary linkage evidence. Harness23 passes; docs/provenance only, no app rebuild needed. Current remote phase13/15/16 corrected heads are running; PR15 aggregate failure44820187480 belongs to a cancelled duplicate event, with replacement44820187863 still live. Do not rerun that cancelled revision blindly. No unresolved review threads as of previous audit; stack remains incomplete.
+
+
+### 2026-11-20 — native source-notice correspondence
+
+Mapped all six packages missing Cargo license declarations to existing repository/source notices; no licenses invented or upstream metadata changed. PROVENANCE.json records 17 package-to-notice mappings including rqbit workspace crates and source revisions/checksums. Copied rqbit's root Apache notice verbatim. Stremio Core's retained MIT differs from source only by its final blank line, now normalized for byte-exact evidence; local-search already matches. Neither this map nor SPDX declarations establish complete combined-app notices.
+
+The combined non-dev/build graph has 327 packages. Initial top-level/explicit discovery leaves fxhash0.2.1, stremio-official-addons2.1.2, assert_cfg0.1.0 and governor0.10.4 needing additional materials; fxhash has source header, Stremio README references omitted LICENSE.md, assert_cfg VCS4799cdc4e5e1a94ef6bdb24d8c5e7a71c72e2601 and governor VCS9f3a79dd47dd32acd589c562b8d4fefe99b93372 identify exact upstream source. Retain all remaining transitive notices and finish VLCKit contrib/source evidence before claiming completion. Changes are notices/docs only; product behavior unchanged. Current corrected PR runs remain live; no blind reruns.
+
+
+Follow-up recovered exact upstream assert_cfg/governor license blobs using their recorded VCS revisions, Stremio official-addons LICENSE.md at v2.1.2 resolved commit272e36095d6ece7aea97f094a02a4fb0a94def59, and fxhash source copyright/license header at537570af68de22d2f4bbdd5bee5d6e07268e6f42. Stremio and fxhash lib.rs blobs match the downloaded crate files. Git blob SHA-1 was independently checked for the three retrieved license files; all retained notice SHA-256 values rechecked. Retained full Apache2.0 text from its official URL for fxhash's permitted alternative and rqbit, whose root LICENSE is only an attribution notice. PROVENANCE.json now maps21 packages plus standard text. Harness23 passes; no product build rerun for these notice/docs additions. Full327-package notice collection, exact VLCKit bundled-component/source correspondence and clean-build/physical gates remain open. Current CI jobs remain active on corrected heads. Both this notice commit and preceding a03e8be provenance commit should be pushed together after the current phase7 run finishes, avoiding needless cancellation.
+
+
+### 2026-11-20 — locked native notice collector
+
+Added collect-native-notices.py: offline locked tvOS Cargo resolution, graph traversal including build dependencies and excluding dev-only branches, source notice retention deduplicated by SHA-256, and reviewed overrides gated on exact version/resolved source/checksum. Missing or stale mappings produce nonzero outcome with an explicit missing list. Manifest records source commit/dirty state, collector/provenance/lock hashes and scope limits. Top-level/explicit notices do not prove complete nested third-party or VLCKit coverage, nor exact binary linkage.
+
+Four regression seams cover graph filtering, missing/version-mismatched notices, modified notice checksums and same-version Git revision changes. Initial missing-collector failure retained .agent-work/native-notices-red.log; final harness27 passes1ff3c4ba5c734cf89959065be7f5b186. Final collection49b984402e9f4b7fb5145d389ca369bb at .agent-work/native-notices-002 retains231 unique texts for all327 packages; independently verified every referenced text checksum and no missing entries. Earlier001 records the initial implementation;002 includes collector/dirty-state metadata. Product untouched, no device/simulator rerun needed.
+
+Current corrected phase6 checks all pass (sim8m54/native4m31/Android4m30); phase5 andphase7 native+Android pass, simulator jobs136578768181/136579072495 remain active. Notice/provenance/collector commits remain queued until phase7 current run ends. Source-preserving license copies intentionally retain upstream final blank lines; generic git diff whitespace check flags those, not modified license text. Still open: nested notice audit, VLCKit component/source matching, independent clean-build evidence, earlier software gates and physical qualification. Preserve low disk space and root dirty documents.
+
+
+### 2026-11-20 — nested notices and combined candidate evidence
+
+Collector regression first failed because third_party/codec/COPYRIGHT and LICENSES/MIT.txt were omitted; raw red .agent-work/nested-notices-red.log. Recursive filename/license-directory discovery now includes them, excludes generated/cache directories, rejects discovered notice-file symlinks, and retains relative source paths. Current native-notices-003/e4869ddb225d470ebe18dfc59e8985b0 includes244 unique texts for327 packages:13 additional texts include AWS-LC/fiat, ring/once_cell, Unicode and tracing notices. Every text hash independently checked. Embedded source headers and complete VLCKit component/source matching still need review; do not call this license compliance.
+
+Release recorder now runs the collector and hashes its manifest into the candidate record; collection failure prevents final candidate issuance. Harness28 passes9bb0a450dd0743fca27eafd3564aa338. Real unsigned candidate002 passes498621eead8549358e27af261f1682ee at clean9170965 with stable source identity. Independently verified notice-manifest hash, matching clean source commits,327 packages/no missing entries and every notice text checksum. No product behavior changes or extra simulator run. CI phase5/7 simulator jobs remain active, phase6 corrected head all green; queued notice/collector commits should publish after phase7 existing run finishes.
+
+Disk917MiB free. Shared native-target totals device10GiB/simulator9.7GiB/host7.3GiB. Device and simulator incremental directories alone are1.1GiB each, regenerable caches; preserve source, evidence and built artifacts if cleanup is needed. Independent clean rebuild still pending. Before claiming reproducibility, capture build-affecting profile environment settings in candidate records; current recorder captures tools/command but not all environment. No physical gates waived, earlier software gates remain.
+
+
+### 2026-11-20 — fresh-output unsigned build and main conflict
+
+Added common compiler/profile environment capture with an explicit allowlist; regression first failed missing build_environment, then harness29 passes91b810cb980444329b74e53a280a4c25, retaining .agent-work/release-environment-red.log. Does not dump unrelated credentials; arbitrary custom tool configs remain outside this claim.
+
+With no compiler processes active, removed only regenerable device/simulator incremental caches. In phase7, preserved old native-target/DerivedData symlinks as native-target-before-clean-rebuild and DerivedData-before-clean-rebuild, then created fresh directories; only SourcePackages points to the previous pinned download/artifact cache. Phase7 now uses its own fresh outputs, NOT the shared output symlinks. Other worktrees still use the shared cache. Fresh candidate clean-001 passedfa705e57dc044422a2be9a475f2e120c at clean dbcc61e with unchanged source identity, using DEV/TEST_DEBUG=0, INCREMENTAL=0, BUILD_JOBS=4 and CARGO_TARGET_DIR pointing to phase7's fresh native-target. Both native libraries and app compiled successfully; exact CI ATS/executable/fixture audit and notice hash verification pass. Prebuilt pinned VLCKit was reused, not source rebuilt. Physical/runtime and remaining earlier gates remain unverified.
+
+Review audit .agent-work/stack-review-audit.json exhausts review bodies, comments and threads for PR3/4/5/6/7/8/13/15/16: none outstanding. Mergeability audit found PR3 conflicts with main755f38f (merged Apple CI PR11). Clean plan-ci checkout was six commits behind remote; fast-forwarded to6deedaf, merged main, and resolved four CI/harness conflicts preserving main's stage-aware pinned workflow/apple.sh and all harness Make/ignore entries.13 checks pass; committed3df82b5 locally. Not yet pushed. Propagate this main integration through phases0–7, reviewing each stage's workflow/command tests. Root phase4 checkout has preserved dirty docs: DO NOT merge into/reset/edit that checkout. Use a detached phase4 integration worktree and push its resulting HEAD to the remote phase4 branch; merge that new commit downstream while leaving root local branch/index untouched. Existing helpers inactive. Current phase7 a89f8e6 CI all green (sim10m47/native7m16/Android4m47); queued local phase7 commits can publish together after stack integration. Do not mark drafts ready or goal complete.
+
+
+### 2026-11-20 — main integration propagated through stack
+
+Main755f38f now reaches all local phase heads through plan3df82b5, phase0 9bc12bc, phase1 2286ee5, phase2 merge, phase3 fcc2f09, detached phase4 919721d6fa246260d3b9450dc4f84db25d685a3f, and phase5/6/7 merges. Verified each base is an ancestor of its child; .agent-work/main-integration-chain.json records hashes. Phases3–7 merges preserve their entire previous trees. Phase3 conflict resolution retains its newer exact-artifact cache, mandatory Core/torrent commands and mandatory combined UI/unit selection; the baseline's missing-component guards/test apply only to pre-native stages. Harness checks: plan/0/1/2 each13, phase3 15; later unchanged trees inherit current green product evidence. Root phase4 branch/index and its two dirty docs remain untouched. Push phase4 using the detached integration commit as source, not the stale local phase4 branch.
+
+Before this upload, corrected PR13/15/16 all green: PR13sim15m24/native9m09/Android4m33, PR15sim8m54/native4m31/Android4m30, PR16sim10m47/native7m16/Android4m47. Their previous checkpoint collision is resolved. Push the full stack atomically, verify branch/tree identities, update PR16 for its accumulated release evidence tooling, and monitor new checks. No merge to main and no ready-for-review promotion yet: physical/earlier software/VLCKit source gates remain open.
 ### 2026-11-20 — retain refresh ownership after lost cleanup receipts
 
 Added accountRefreshRetainsOwnershipAfterLostCancellationReceipts using real synthetic HTTP, NativeCoreService/FFI and encrypted storage. A forwarding CoreService boundary drops the first two cancellation receipts only after native cancellation succeeds. The test checks retained sequence ownership, disabled resubmission, unchanged pending ciphertext, retry-Cancel recovery and eventual same-account upload without replacing the session/library. Production code is unchanged.
@@ -974,6 +1066,11 @@ Uploaded d72c43b/229f2b9/443c933 checkpoints are all green: PR13 simulator12m41/
 The local live probe also times out on unrelated HTTP and HTTPS controls; TLS1.2-only diagnosis did not help. Production TLS settings are unchanged. Local network-rule inspection needs user assistance; private diagnostic context stays in .agent-work/live-network-investigation.json. Keep FR-03 live success open. Propagate the host probe86904f4 and this Home journey through6/7, then upload to existing PRs and verify new CI. Hardware pairing/qualification, source/license materials and other named gates remain required.
 
 
+### 2026-11-20 — packaged VLC module evidence
+
+Inspected the clean candidate's packaged tvOS VLCKit framework with nm. SHA256 f3b717c5b6889f5beefec7bcec207a4bcc5d08fea0cd0ddb54e3152b3016c8c5 matches the prior provenance record. The full symbol table contains 299 defined VLC entry symbols; exported-only inspection omitted them. Retained the sorted names, extraction rule and six additional defined component/version symbols in evidence/vlckit-binary-symbols-2026-11-20.json. This supplies concrete module coverage for the remaining source review, not exact versions or a completed license/source inventory. No target code executed and no app behavior changed. Live network inspection still awaits user assistance; physical qualification remains deferred. Latest phase5/6/7 uploaded heads are 71ed4ca/9fba729/1b5fb8a; their CI is still running.
+
+
 ### 2026-11-20 — abrupt simulator termination and checkpoint sensitivity
 
 Added opt-in testPeriodicProgressSurvivesAbruptTermination. A random storage namespace scopes a Debug/simulator-only Darwin notification callback that sends SIGKILL to the app itself during decoded owned-peer playback. No Close/Home/pause can flush a final checkpoint. The existing journey then relaunches encrypted state and checks Resume/Restart plus cleanup. Initial compile b3400b8c98ad422a9c60debbc41f9ab0 required CoreFoundation notifications; initial runtime 3fe2ecd89a6b4f99b6532291afe6359f failed only because its 20-second wait had no margin for reaching 20 seconds. Final wait is30s. Baseline e45e60efdac1460d823e4deff495845b passed23/20/20seconds; mutation52975cc603b248e8a5e5527fa4abbfdb disabled periodic playing checkpoints and failed23/0/0 with two relevant assertions. Restored production file byte-exact. Final a460b00109e74cb69133e741be943b80 passed23/20/19 in101.384s. Device build d374a49fb52e4a0e8bc34dcafba5d0c7 passes; every packaged device file was inspected for absence of the hook prefix. Evidence is in abrupt-resume-2026-11-20.json. Routine CI exclusions unchanged; physical suspension/power loss and all device gates remain open.
@@ -991,3 +1088,48 @@ Current uploaded heads3291553/59c4310/7468c93 still have live Apple simulator jo
 ### 2026-11-21 — cache Android dependencies after repeated Maven rate limits
 
 PR15Android run44834434998 failed before compilation with MavenCentralHTTP429; raw log is local at phase7.agent-work/android-136627141009.log. Earlier PR16 run44832713178 passed unchanged on retry. The Android workflow had no dependency cache. Enabled Gradle caching through its existing exact-pinned setup-java action, fingerprinting Gradle scripts/properties, wrapper properties, version catalogues and lockfiles. Verified support against the README at that action revision. No library/action revision, build or test selection changed. This should reduce repeated Maven requests on warm runs; cache restoration and measured runtime improvement still need actual CI evidence. Never claim it eliminates first-run or upstream rate-limit failures.
+
+## 4 December 2026 — simulator-first merge and visible UI
+
+The user explicitly changed development sequencing: finish simulator validation and
+prepare the phase PR stack to merge; retain physical Apple TV checks as pending
+until the full UI can be used. `MERGE-READINESS.md` is the current merge decision;
+PRD/plan and phase5/6/7 status headers link it. Do not reintroduce physical pairing
+as a development-merge blocker or describe this as a qualified signed release.
+
+Current work is isolated in phase7; root APPLE-CI.md/HANDOFF.md edits are untouched.
+Added retained UI-tour attachments and an interactive owned-fixture simulator preview
+script. Exported original screenshots remain local in `.agent-work/ui-tour/` to
+avoid adding about 24 MiB of screenshots to every clone. Shared an actual episode
+selection screenshot with the user; the interface is functional native text lists.
+
+Qualification exposed two failures. Full15 journey run7a17fb1d46974aa6b35e71d0d6dca8de
+passed14 cases but failed the subtitle case. The screenshot showed initial captions;
+the old lossy 480x270 pixel detector counted only11 white pixels after downsampling.
+Original-resolution detection preserved the same on/off assertions and exposed an
+actual Off→On long-cue failure (a6c3fc9f86564d2bb597871f41007977). Waiting for track
+selection before seeking did not fix it (6b4bc491bbba4ef0b6187c1826536b85); that change
+was removed completely. The inspected VLC WebVTT demux index selects the next cue
+boundary; its SubRip path retains the preceding cue. Normalize only plain timed-text
+WebVTT to SubRip, preserving cue times/overlap/text and keeping rich input unchanged.
+Focused UIb07bc8d355544911bc5dabdf9a57a302 passes caption-on/off/reselect and position.
+New pure conversion cases plus the existing HTTP/cache test cover the file format
+change. A transient empty video frame makes the pixel predicate retry, not an
+unconditional XCTUnwrap failure during asynchronous layout.
+
+Live simulator probe32f4b4f03b2e4ce58160b9391ac77855 reached Cinemeta's manifest but
+failed its catalogue. A real307 points to cinemeta-catalogs.strem.io; Core denied all
+redirects. Added a separate bounded resource GET/HEAD client, no Referer, no HTTPS
+downgrade, no credential-bearing redirect target or cross-origin cleartext follow.
+Account writes keep the non-redirecting client. No dependency pins, TLS validation
+or network-protection settings changed. Real-socket red ead8de9c08274b9cb76977c8395071e3
+then green3f2f10c188de47bc89aa5e8858aad7dc; full Core123 tests e007042a1cbd4925ab930210a1c0125a
+pass. Final header-complete socket fixture a00fa9fc3da84d7292ef01c5b69799e0 passes.
+Live simulator8f81a85197e94e199b9e1c8a5da3b24a now passes manifest/catalogue/matching
+metadata without account or media access. The earlier Mac CLI failure remains an
+unresolved environment observation, not a reason to ignore this target evidence.
+The separate project-live.yml/test target is absent from routine CI.
+
+The first broad unit invocation (`37fa909e4a344b408d0b04d57f36e47e`) lacked the required local peer and failed three peer-dependent tests. The new `check-simulator.sh` wrapper owns that peer, matching CI setup. Its stable-tree rerun (`9c6bc8e3e53e4dfda97bfdc1fa25f872`) passes all 86 unit tests. The separate synthetic account UI run (`387afbba8a454150b265c1d466b674af`) passes all four cases. No failing assertion was removed or relaxed.
+
+Final full playback run on `1f608e83b0c0fa0c967b39663c7559fdeed4af43` passed all 15 journeys in 515.654 seconds (`2bd89c85a3994e4abab63bec50deb952`); source digest was unchanged. The interactive preview script built, installed and launched the app with its owned fixture services. Foreground UI inspection could not run while the Mac was locked. The PR stack is out of draft, and a fresh review audit found zero comments/reviews/unresolved threads across all nine PRs. At this checkpoint, GitHub general build and harness were green, while Apple run 47399465120 had not obtained runners. Final remote results belong in PR #16 validation notes. This documentation follow-up does not change application or test code.

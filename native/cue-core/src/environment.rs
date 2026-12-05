@@ -50,6 +50,7 @@ pub struct Environment {
     runtime: tokio::runtime::Handle,
     sequential: tokio::sync::mpsc::Sender<futures::future::BoxFuture<'static, ()>>,
     client: reqwest::Client,
+    resource_client: reqwest::Client,
     #[cfg(feature = "account-fixture")]
     fixture_port: Option<u16>,
     clock: Arc<dyn Fn() -> DateTime<Utc> + Send + Sync>,
@@ -111,6 +112,25 @@ impl Environment {
             .redirect(reqwest::redirect::Policy::none());
         #[cfg(feature = "account-fixture")]
         let client = if _fixture_port.is_some() { client.no_proxy() } else { client };
+        // Resource CDNs redirect GET/HEAD requests. Account writes keep the
+        // non-redirecting client, and configured add-on URLs never become Referer.
+        let resource_client = reqwest::Client::builder()
+            .timeout(Duration::from_secs(15))
+            .referer(false)
+            .redirect(reqwest::redirect::Policy::custom(|attempt| {
+                let target = attempt.url();
+                let previous = attempt.previous().last();
+                let allowed = target.scheme() == "https"
+                    || previous.is_some_and(|source| source.scheme() == "http"
+                        && target.scheme() == "http"
+                        && source.host_str() == target.host_str()
+                        && source.port_or_known_default() == target.port_or_known_default());
+                if attempt.previous().len() > 3 || !allowed
+                    || !target.username().is_empty() || target.password().is_some()
+                { attempt.stop() } else { attempt.follow() }
+            }));
+        #[cfg(feature = "account-fixture")]
+        let resource_client = if _fixture_port.is_some() { resource_client.no_proxy() } else { resource_client };
         let env = Arc::new(Self {
             #[cfg(test)]
             test_http: Mutex::new(None),
@@ -128,6 +148,8 @@ impl Environment {
             sequential,
             clock,
             client: client.build()
+                .map_err(|_| EnvError::Fetch("HTTP client unavailable".into()))?,
+            resource_client: resource_client.build()
                 .map_err(|_| EnvError::Fetch("HTTP client unavailable".into()))?,
         });
         let weak = Arc::downgrade(&env);
@@ -307,8 +329,10 @@ impl Env for NativeEnv {
                 return Err(EnvError::Fetch("Unsupported URL scheme".into()));
             }
             let needs_json_type = !parts.headers.contains_key(http::header::CONTENT_TYPE);
-            let mut request = env
-                .client
+            let client = if parts.method == http::Method::GET || parts.method == http::Method::HEAD {
+                &env.resource_client
+            } else { &env.client };
+            let mut request = client
                 .request(parts.method.clone(), uri)
                 .headers(parts.headers);
             if parts.method != http::Method::GET && parts.method != http::Method::HEAD {

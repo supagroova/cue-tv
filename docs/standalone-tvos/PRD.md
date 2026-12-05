@@ -1,5 +1,13 @@
 # Cue TV — standalone Apple TV player
 
+
+> **4 December 2026 — simulator-first merge decision:** The user explicitly
+> deferred physical Apple TV testing until the full UI is available. Development
+> PRs may merge on simulator/host validation and green CI. Physical playback,
+> peer protocols, performance, signing, install/upgrade and independence remain
+> pending personal-release qualifications, not development-merge blockers. This
+> changes sequencing and merge criteria, not the standalone architecture or a
+> claim that device tests passed. See [current merge evidence](MERGE-READINESS.md).
 Version 0.1 · 17 November 2026 · Draft for product review
 
 ## 1. Product decision

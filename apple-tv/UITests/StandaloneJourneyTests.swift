@@ -162,11 +162,18 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
         XCTAssertEqual(search.value as? String, query)
     }
     @MainActor func testEpisodeWatchedControlChangesOnlySelectedEpisodeAndPreservesBackFocus() throws { try journey(play: false, watched: true) }
+    @MainActor private func captureScreen(_ app: XCUIApplication, named name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
     @MainActor private func journey(play: Bool, resume: Bool = false, background: Bool = false, relaunch: Bool = false, abrupt: Bool = false, captions: Bool = false, filterSeason: Bool = false, watched: Bool = false) throws {
         let app = XCUIApplication()
         app.launchEnvironment["CUE_JOURNEY_FIXTURE"] = "1"
         if relaunch { app.launchEnvironment["CUE_JOURNEY_STORAGE"] = UUID().uuidString }
         if abrupt { app.launchEnvironment["CUE_JOURNEY_ABRUPT_EXIT"] = "1" }
+        let captureTour = play && resume && !background && !relaunch
         defer {
             if relaunch {
                 app.terminate()
@@ -181,11 +188,13 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
         XCTAssertTrue(catalog.waitForExistence(timeout: 20))
         for _ in 0..<20 where !catalog.hasFocus { XCUIRemote.shared.press(.down) }
         XCTAssertTrue(catalog.hasFocus)
+        if captureTour { captureScreen(app, named: "Tour 1 - Home and catalogs") }
         XCUIRemote.shared.press(.select)
         let title = app.buttons["Owned series 2"]
         XCTAssertTrue(title.waitForExistence(timeout: 5))
         for _ in 0..<8 where !title.hasFocus { XCUIRemote.shared.press(.down) }
         XCTAssertTrue(title.hasFocus)
+        if captureTour { captureScreen(app, named: "Tour 2 - Catalog titles") }
         XCUIRemote.shared.press(.select)
         if filterSeason {
             let first = app.buttons["Season 1"]
@@ -206,6 +215,7 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
         XCTAssertTrue(episode.waitForExistence(timeout: 5))
         for _ in 0..<12 where !episode.hasFocus { XCUIRemote.shared.press(.down) }
         XCTAssertTrue(episode.hasFocus)
+        if captureTour { captureScreen(app, named: "Tour 3 - Details and episodes") }
         if watched {
             XCUIRemote.shared.press(.right)
             let mark = app.buttons["Mark as watched: S2 E2"]
@@ -226,6 +236,7 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
             let source = app.buttons["Owned peer fixture cue-owned-2:2:2"]
             for _ in 0..<8 where !source.hasFocus { XCUIRemote.shared.press(.down) }
             XCTAssertTrue(source.hasFocus)
+            if captureTour { captureScreen(app, named: "Tour 4 - Source selection") }
             XCUIRemote.shared.press(.select)
             let clock = app.staticTexts["source-playback-time"]
             XCTAssertTrue(clock.waitForExistence(timeout: 25))
@@ -406,15 +417,18 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
         let image = try XCTUnwrap(screenshot.cgImage)
         let scale = screenshot.scale
         let rect = CGRect(x: frame.minX * scale, y: frame.minY * scale, width: frame.width * scale, height: frame.height * scale)
-        let video = try XCTUnwrap(image.cropping(to: rect))
-        let context = try XCTUnwrap(CGContext(data: nil, width: 480, height: 270, bitsPerComponent: 8, bytesPerRow: 1920,
+        guard rect.width > 0, rect.height > 0, let video = image.cropping(to: rect) else { return -1 }
+        // Downsampling the wide, letterboxed surface erased thin caption strokes.
+        // Classify original pixels; the uniform owned video has no white pixels.
+        let width = video.width, height = video.height
+        let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue))
-        context.draw(video, in: CGRect(x: 0, y: 0, width: 480, height: 270))
+        context.draw(video, in: CGRect(x: 0, y: 0, width: width, height: height))
         let rgba = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
-        return (0..<(480 * 270)).filter { pixel in
+        return (0..<(width * height)).reduce(into: 0) { count, pixel in
             let base = pixel * 4
-            return rgba[base] > 180 && rgba[base + 1] > 180 && rgba[base + 2] > 180
-        }.count
+            if rgba[base] > 180 && rgba[base + 1] > 180 && rgba[base + 2] > 180 { count += 1 }
+        }
     }
 
 }

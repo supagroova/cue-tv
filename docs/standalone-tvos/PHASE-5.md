@@ -1,7 +1,8 @@
 # Phase 5 — resume, library and recovery
 
-Status as of 20 November 2026: implementation is in progress; this phase is not
-merge-ready. The standalone app has acknowledged library/watched saves, five-second
+Historical status as of 20 November 2026: implementation was in progress.
+The current simulator-first merge decision and evidence are recorded in
+[MERGE-READINESS.md](MERGE-READINESS.md). The standalone app has acknowledged library/watched saves, five-second
 playback checkpoints, Resume/Restart, an encrypted bounded sync journal with capped
 retry and same-account reauthentication, and local playback diagnostics. Controlled
 simulator playback and ten graceful exit/relaunch cycles have passed. An opt-in SIGKILL journey now also verifies periodic progress recovery after abrupt
