@@ -1133,3 +1133,21 @@ The separate project-live.yml/test target is absent from routine CI.
 The first broad unit invocation (`37fa909e4a344b408d0b04d57f36e47e`) lacked the required local peer and failed three peer-dependent tests. The new `check-simulator.sh` wrapper owns that peer, matching CI setup. Its stable-tree rerun (`9c6bc8e3e53e4dfda97bfdc1fa25f872`) passes all 86 unit tests. The separate synthetic account UI run (`387afbba8a454150b265c1d466b674af`) passes all four cases. No failing assertion was removed or relaxed.
 
 Final full playback run on `1f608e83b0c0fa0c967b39663c7559fdeed4af43` passed all 15 journeys in 515.654 seconds (`2bd89c85a3994e4abab63bec50deb952`); source digest was unchanged. The interactive preview script built, installed and launched the app with its owned fixture services. Foreground UI inspection could not run while the Mac was locked. The PR stack is out of draft, and a fresh review audit found zero comments/reviews/unresolved threads across all nine PRs. At this checkpoint, GitHub general build and harness were green, while Apple run 47399465120 had not obtained runners. Final remote results belong in PR #16 validation notes. This documentation follow-up does not change application or test code.
+
+## 5 December — stack merged; playback-save recovery qualification
+
+User authorized merging the nine-PR stack. Merged #3, #4, #5, #6, #7, #8, #13,
+#15 and #16 in order with merge commits, retargeting each to main. Main
+`9e2f9bb441fe4d6d474d74d4acbc61749c3110e8` has the exact tested final-stack tree;
+post-merge Apple, harness and general build workflows passed. Original root checkout
+and its unrelated documentation edits remain untouched.
+
+Continued phase 5 on `codex/playback-save-recovery` in the former phase7 worktree.
+The real-filesystem playback-save UI journey passes, detects a deliberate ignored-save
+mutation, and passes again after restoring the production file byte-for-byte.
+Device compilation passes and all packaged files exclude the fault hook. Evidence:
+`docs/standalone-tvos/evidence/playback-save-ui-2026-12-05.json`. Screenshot reviewed:
+readable error, focused Retry, no clipping. No production playback behavior or dependency
+pin changed; routine CI remains short. Next simulator qualification candidates are
+obsolete metadata/source cancellation and ambiguous operation-timeout reconciliation.
+Physical Apple TV checks remain pending by user choice.

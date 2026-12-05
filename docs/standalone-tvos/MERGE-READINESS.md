@@ -120,7 +120,7 @@ observation; fixture success is not a live-service claim.
 - Complete corresponding source/build materials and combined-binary notices for the
   pinned prebuilt VLC package before claiming a complete personal-release handover.
   Existing exact pins, hashes, source patches and partial inventory remain retained.
-- Broader native fault/timeout, playback-save failure UI and console-privacy
+- Broader native fault/timeout and console-privacy
   qualification described in [phase 5](PHASE-5.md). Existing coverage must not be
   represented as exhaustive fault injection.
 
