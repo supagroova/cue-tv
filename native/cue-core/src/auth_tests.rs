@@ -47,6 +47,13 @@ async fn rejected_login_keeps_guest_identity_and_redacts_server_errors() {
 
 #[tokio::test]
 async fn successful_login_persists_identity_and_rejects_account_replacement() {
+    successful_login(false).await;
+}
+#[tokio::test]
+async fn apple_login_persists_identity_and_rejects_account_replacement() {
+    successful_login(true).await;
+}
+async fn successful_login(apple: bool) {
     use crate::environment::NativeEnv;
     use stremio_core::{constants::PROFILE_STORAGE_KEY, runtime::Env, types::profile::Profile};
     let directory = std::env::temp_dir().join(format!(
@@ -60,8 +67,20 @@ async fn successful_login_persists_identity_and_rejects_account_replacement() {
     std::fs::create_dir(&directory).unwrap();
     let key = [91; 32];
     let env = Environment::persistent(&directory, &key).unwrap();
-    *env.test_http.lock().unwrap() = Some(Arc::new(move |parts, _| {
-        let result = if parts.uri.path().ends_with("/login") {
+    *env.test_http.lock().unwrap() = Some(Arc::new(move |parts, body| {
+        let result = if parts
+            .uri
+            .path()
+            .ends_with(if apple { "/authWithApple" } else { "/login" })
+        {
+            let request: serde_json::Value = serde_json::from_slice(body).unwrap();
+            if apple {
+                assert_eq!(request["token"], "synthetic-apple-token");
+                assert_eq!(request["sub"], "synthetic-apple-sub");
+                assert_eq!(request["email"], "fixture@example.test");
+                assert_eq!(request["name"], "");
+                assert!(request.get("password").is_none());
+            }
             json!({"result":{"authKey":"synthetic-token", "user":{
                 "_id":"fixture-user", "email":"fixture@example.test",
                 "lastModified":"2026-01-01T00:00:00Z", "dateRegistered":"2026-01-01T00:00:00Z",
@@ -81,10 +100,23 @@ async fn successful_login_persists_identity_and_rejects_account_replacement() {
         session.login("", "password").await,
         Err("invalid_credentials")
     );
-    session
-        .login("fixture@example.test", "synthetic-password")
-        .await
-        .unwrap();
+    if apple {
+        session
+            .login_apple(crate::apple_auth::AppleCredentials {
+                token: "synthetic-apple-token".into(),
+                sub: "synthetic-apple-sub".into(),
+                email: "fixture@example.test".into(),
+                name: "".into(),
+            })
+            .await
+            .unwrap();
+    } else {
+        session
+            .login("fixture@example.test", "synthetic-password")
+            .await
+            .unwrap();
+    }
+
     for _ in 0..200 {
         if session.snapshot().authenticated && session.snapshot().pending_effects == 0 {
             break;
@@ -115,6 +147,8 @@ async fn successful_login_persists_identity_and_rejects_account_replacement() {
         "synthetic-token",
         "fixture@example.test",
         "synthetic-password",
+        "synthetic-apple-token",
+        "synthetic-apple-sub",
     ] {
         assert!(!published.contains(secret));
     }
@@ -128,6 +162,8 @@ async fn successful_login_persists_identity_and_rejects_account_replacement() {
         "synthetic-token",
         "fixture@example.test",
         "synthetic-password",
+        "synthetic-apple-token",
+        "synthetic-apple-sub",
     ] {
         assert!(
             !ciphertext
@@ -225,4 +261,30 @@ async fn guest_cannot_admit_account_credentials() {
     );
     assert!(!guest.snapshot().authenticated);
     guest.stop().await;
+}
+
+#[test]
+fn apple_ffi_rejects_invalid_input_without_admission() {
+    use crate::ffi::cue_core_login_apple;
+    assert_eq!(unsafe { cue_core_login_apple(0, std::ptr::null(), 1) }, -2);
+    for input in [
+        r#"{}"#,
+        r#"{"token":"","sub":"s","email":"","name":""}"#,
+        r#"{"token":"t","sub":"s","email":"","name":"","extra":1}"#,
+        r#"{"token":"t","sub":"s\n","email":"","name":""}"#,
+    ] {
+        assert_eq!(
+            unsafe { cue_core_login_apple(0, input.as_ptr(), input.len()) },
+            -2
+        );
+    }
+    let input = br#"{"token":"t","sub":"s","email":"","name":""}"#;
+    assert_eq!(
+        unsafe { cue_core_login_apple(0, input.as_ptr(), input.len()) },
+        -1
+    );
+    assert_eq!(
+        unsafe { cue_core_login_apple(0, input.as_ptr(), 24577) },
+        -2
+    );
 }

@@ -124,8 +124,8 @@ struct SourcePlaybackView: View {
                         ForEach(Array(subtitleChoices.enumerated()), id: \.offset) { _, track in
                             Button(track.label ?? track.language) { Task { await subtitles.choose(track) } }
                         }
-                    }.padding(.vertical, 12)
-                }.frame(height: 90).focusSection()
+                    }.padding(.vertical, 20).padding(.horizontal, 32)
+                }.frame(height: 130).focusSection()
             }
             if let error = subtitles.discoveryError { Text(error).foregroundStyle(.orange) }
             if subtitles.loading { Text("Loading subtitles…") }

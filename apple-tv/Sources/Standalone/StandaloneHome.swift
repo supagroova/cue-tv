@@ -203,7 +203,7 @@ struct StandaloneHome: View {
                                                 Button(season == 0 ? "Specials" : "Season \(season)") { Task { await model.perform(expectedRevision: state.revision) { try await $0.selectDetailsSeason(season, expectedRevision: $1) } } }
                                                     .disabled(details.selectedSeason == season)
                                             }
-                                        }.padding(.vertical, 12)
+                                        }.padding(.vertical, 20).padding(.horizontal, 32)
                                     }
                                 }
                                 VStack(alignment: .leading, spacing: 18) {
@@ -260,6 +260,8 @@ struct StandaloneHome: View {
                             }
                         }
                     }
+                    .padding(.horizontal, 48)
+                    .padding(.vertical, 28)
                 }
                 if screen != .catalogs { Button("Back", action: goBack) }
             } else if model.error != nil {

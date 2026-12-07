@@ -27,6 +27,8 @@ uint64_t cue_core_create_account_fixture(const uint8_t *path, size_t path_length
 // Copies UTF-8 credentials, email 1..512 bytes, password 1..4096 bytes.
 // No control characters in email, no NUL in password. Never log these inputs.
 // Same admission result codes as dispatch; watch model.authenticated/model.error.
+/* Bounded UTF-8 JSON copied before return; same admission codes as login. */
+int32_t cue_core_login_apple(uint64_t handle, const uint8_t *bytes, size_t length);
 int32_t cue_core_login(uint64_t handle, const uint8_t *email, size_t email_length, const uint8_t *password, size_t password_length);
 // Same bounded UTF-8 credential copy; control characters are rejected in both fields.
 // For an existing paused account only; never changes account identity or namespace.

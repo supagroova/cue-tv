@@ -1,4 +1,5 @@
 //! Native Stremio environment. Account persistence and the Swift ABI are separate stages.
+mod apple_auth;
 #[cfg(all(feature = "account-fixture", target_os = "tvos", not(target_abi = "sim")))]
 compile_error!("Account fixtures must not be included in physical Apple TV builds");
 
