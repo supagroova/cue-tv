@@ -3,8 +3,9 @@ import CoreImage.CIFilterBuiltins
 
 struct AddonManagerView: View {
     @Bindable var home: StandaloneModel
-    let onClose: () -> Void
-    enum Tab: String, CaseIterable { case installed = "Installed", official = "Official", community = "Community", custom = "Manifest URL" }
+    var showRSS: ShowRSSSubscriptions? = nil
+    let onClose: (Bool) -> Void
+    enum Tab: String, CaseIterable { case feeds = "showRSS"; case installed = "Installed", official = "Official", community = "Community", custom = "Manifest URL" }
     @State private var tab = Tab.installed
     @State private var query = ""
     @State private var manifest = ""
@@ -33,7 +34,7 @@ struct AddonManagerView: View {
             Text("Add-ons & sources").font(.largeTitle)
             if !showingPreview {
                 HStack {
-                    ForEach(Tab.allCases, id: \.self) { choice in
+                    ForEach(Tab.allCases.filter { $0 != .feeds || showRSS != nil }, id: \.self) { choice in
                         Button(choice.rawValue) { tab = choice; page = 0; message = nil }
                             .disabled(tab == choice || busy)
                             .accessibilityIdentifier("addon-tab-\(choice.rawValue)")
@@ -47,6 +48,7 @@ struct AddonManagerView: View {
                     if showingPreview { preview }
                     else {
                         switch tab {
+                        case .feeds: if let showRSS { ShowRSSFeedManager(store: showRSS) }
                         case .installed: installed
                         case .official, .community: directory
                         case .custom:
@@ -62,12 +64,12 @@ struct AddonManagerView: View {
             }
             Button(showingPreview ? "Back to add-ons" : "Done") {
                 if showingPreview { showingPreview = false; configure = false; message = nil; previewSequence = nil }
-                else { onClose() }
+                else { onClose(tab == .feeds) }
             }.accessibilityIdentifier("addon-manager-back")
         }
         .padding(60).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Color.black.ignoresSafeArea())
-        .onExitCommand { if showingPreview { showingPreview = false; configure = false } else { onClose() } }
+        .onExitCommand { if showingPreview { showingPreview = false; configure = false } else { onClose(tab == .feeds) } }
         .task(id: "\(tab.rawValue)-\(reload)") {
             guard tab == .official || tab == .community else { return }
             entries = []; loading = true; loadError = nil

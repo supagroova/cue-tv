@@ -1,11 +1,13 @@
 import Foundation
 
-nonisolated struct ShowRSSRelease: Sendable {
+nonisolated struct ShowRSSRelease: Codable, Sendable {
     let title: String
     let externalID: Int?
     let magnet: URL
     let hash: String
     let size: UInt64?
+    var showName: String? = nil
+    var published: Date? = nil
 
     var episode: (season: Int, number: Int)? {
         let matches = title.matches(of: /\b([0-9]{1,3})[xX]([0-9]{1,4})\b/)
@@ -36,6 +38,10 @@ nonisolated enum ShowRSSFeed {
         guard url.scheme == "https", url.host == "showrss.info", url.port == nil,
               url.user == nil, url.password == nil, url.fragment == nil,
               url.path.wholeMatch(of: /\/show\/[0-9]+\.rss/) != nil else { throw Failure.invalidURL }
+        return try await parse(fetch(url, limit: limit))
+    }
+
+    static func fetch(_ url: URL, limit: Int) async throws -> Data {
         let config = URLSessionConfiguration.ephemeral
         config.httpShouldSetCookies = false
         config.timeoutIntervalForResource = 20
@@ -49,7 +55,7 @@ nonisolated enum ShowRSSFeed {
             data.append(byte)
         }
         try Task.checkCancellation()
-        return try parse(data)
+        return data
     }
 
     private final class RedirectGuard: NSObject, URLSessionTaskDelegate {
@@ -86,8 +92,8 @@ nonisolated enum ShowRSSFeed {
                 enclosure = attributes["url"]
                 fields["length"] = attributes["length"]
             }
-            if (uri?.isEmpty != false && ["title", "link"].contains(name)) ||
-                (uri == "https://showrss.info" && ["external_id", "info_hash"].contains(name)) {
+            if (uri?.isEmpty != false && ["title", "link", "pubDate"].contains(name)) ||
+                (uri == "https://showrss.info" && ["external_id", "info_hash", "show_name"].contains(name)) {
                 key = name; value = ""
             }
         }
@@ -106,6 +112,13 @@ nonisolated enum ShowRSSFeed {
             }
             if path == ["rss", "channel", "item"], let release = finishItem() { releases.append(release) }
             path.removeLast()
+        }
+
+        private static func publicationDate(_ value: String) -> Date? {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss Z"
+            return formatter.date(from: value)
         }
 
         private func finishItem() -> ShowRSSRelease? {
@@ -129,7 +142,9 @@ nonisolated enum ShowRSSFeed {
                   }) else { return nil }
             let size = fields["length"].flatMap(UInt64.init)
             return ShowRSSRelease(title: String(title.prefix(512)), externalID: fields["external_id"].flatMap(Int.init),
-                                  magnet: url, hash: hash, size: size == 0 ? nil : size)
+                                  magnet: url, hash: hash, size: size == 0 ? nil : size,
+                                  showName: fields["show_name"].map { String($0.prefix(200)) },
+                                  published: fields["pubDate"].flatMap(Self.publicationDate))
         }
     }
 }

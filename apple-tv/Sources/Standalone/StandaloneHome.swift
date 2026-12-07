@@ -3,6 +3,7 @@ import SwiftUI
 struct StandaloneHome: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var model: StandaloneModel
+    @State private var showRSS = ShowRSSSubscriptions()
     private let feedSources: [String: [String: [ShowRSSRelease]]]
     private let makeSignIn: @MainActor () -> AccountSignInModel
     init(model: StandaloneModel = StandaloneModel(), feedSources: [String: [String: [ShowRSSRelease]]] = [:], makeSignIn: @escaping @MainActor () -> AccountSignInModel = { AccountSignInModel() }) {
@@ -229,7 +230,9 @@ struct StandaloneHome: View {
                         case .sources:
                             if let sources = state.sources {
                                 if sources.loading { ProgressView("Finding sources…") }
-                                let releases = state.details.flatMap { feedSources[$0.id]?[sources.videoId] } ?? []
+                                let releases = state.details.map { details in
+                                    feedSources[details.id]?[sources.videoId] ?? showRSS.sources(for: details, videoID: sources.videoId)
+                                } ?? []
                                 if !releases.isEmpty, let details = state.details {
                                     Text("showRSS").font(.headline)
                                     ForEach(releases, id: \.hash) { release in
@@ -315,7 +318,10 @@ struct StandaloneHome: View {
             if scenePhase == .active { await model.retrySync() }
         }
         .fullScreenCover(isPresented: $showAddons) {
-            AddonManagerView(home: model, onClose: { showAddons = false; if screen == .sources { screen = .details } })
+            AddonManagerView(home: model, showRSS: showRSS, onClose: { fromFeeds in
+                showAddons = false
+                if !fromFeeds && screen == .sources { screen = .details }
+            })
         }
         .fullScreenCover(item: $refreshAccount) { refresh in
             AccountReauthenticationView(model: refresh, onClose: { refreshAccount = nil })
@@ -325,6 +331,7 @@ struct StandaloneHome: View {
                 onClose: { showSignIn = false; screen = .catalogs; restart = UUID() },
                 onSuccess: { showSignIn = false; screen = .catalogs; restart = UUID() })
         }
+        .task(id: scenePhase) { if scenePhase == .active { await showRSS.refresh(dueOnly: true) } }
         .fullScreenCover(item: $selectedSource, onDismiss: { focusedRow = rememberedRows[.sources] }) { source in
             SourcePlaybackView(request: source.request,
                                acquireAccounting: { await model.accounting(for: source.request) },

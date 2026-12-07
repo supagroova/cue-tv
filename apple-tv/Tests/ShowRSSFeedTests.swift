@@ -24,6 +24,30 @@ nonisolated final class ShowRSSFeedTests: XCTestCase {
         XCTAssertTrue(ShowRSSEpisodeMatcher.candidates(releases, externalID: 50415, videos: [video, video]).isEmpty)
     }
 
+    @MainActor func testSubscriptionPersistsAndMatchesOnlyCurrentSeriesThenRemoves() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appending(path: "feeds.json")
+        let feedURL = try XCTUnwrap(URL(string: "https://showrss.info/show/42.rss"))
+        let hash = String(repeating: "a", count: 40)
+        let release = ShowRSSRelease(title: "Fixture 2x03", externalID: 42,
+            magnet: try XCTUnwrap(URL(string: "magnet:?xt=urn:btih:\(hash)")), hash: hash, size: nil)
+        let feed = ShowRSSSubscriptions.Feed(id: UUID(), url: feedURL, releases: [release],
+            series: [42: .init(imdb: "tt0000042", name: "Fixture", aliases: [])], refreshed: Date())
+        try ShowRSSSubscriptions(file: file).add(feed)
+        let reopened = ShowRSSSubscriptions(file: file)
+        let video = CoreSnapshot.Video(id: "fixture:canonical", title: "Test", season: 2, episode: 3, watched: false)
+        func details(_ id: String) -> CoreSnapshot.Details {
+            .init(watched: nil, status: .ready, id: id, kind: "series", name: nil, description: nil,
+                  videos: [video], videoTotal: 1, videoOffset: 0, seasons: [2], selectedSeason: nil)
+        }
+        XCTAssertEqual(reopened.sources(for: details("tt0000042"), videoID: video.id).map(\.hash), [hash])
+        XCTAssertTrue(reopened.sources(for: details("tt0000043"), videoID: video.id).isEmpty)
+        XCTAssertThrowsError(try reopened.add(feed))
+        try reopened.remove(feed.id)
+        XCTAssertTrue(ShowRSSSubscriptions(file: file).feeds.isEmpty)
+    }
+
     func testRejectsMalformedXMLAndDTD() {
         for xml in ["<rss version=\"2.0\"><channel>", "<!DOCTYPE rss><rss version=\"2.0\"><channel/></rss>"] {
             XCTAssertThrowsError(try ShowRSSFeed.parse(Data(xml.utf8)))
