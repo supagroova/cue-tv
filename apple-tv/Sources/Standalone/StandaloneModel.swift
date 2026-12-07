@@ -235,7 +235,13 @@ final class StandaloneModel {
     }
 
     func prepare(index: Int, expectedRevision: UInt64? = nil) async -> CoreTorrentRequest? {
-        await prepareSource(index: index, expectedRevision: expectedRevision) { try await $0.prepareTorrent(index: index, expectedRevision: $1) }
+        await prepareSource(expectedRevision: expectedRevision) { try await $0.prepareTorrent(index: index, expectedRevision: $1) }
+    }
+    func prepareFeed(_ release: ShowRSSRelease, metaID: String, videoID: String, revision: UInt64) async -> CoreTorrentRequest? {
+        await prepareSource(expectedRevision: revision) { service, revision in
+            guard let native = service as? NativeCoreService else { throw NativeCoreService.Failure.invalidRequest }
+            return try await native.prepareFeedTorrent(release, metaID: metaID, videoID: videoID, expectedRevision: revision)
+        }
     }
     func subtitleDiscovery(for request: CorePlaybackRequest) -> @MainActor () async throws -> CoreSubtitleDiscovery {
         let owner = service
@@ -254,9 +260,9 @@ final class StandaloneModel {
         }
     }
     func prepareHTTPS(index: Int, expectedRevision: UInt64? = nil) async -> CoreHTTPSRequest? {
-        await prepareSource(index: index, expectedRevision: expectedRevision) { try await $0.prepareHTTPS(index: index, expectedRevision: $1) }
+        await prepareSource(expectedRevision: expectedRevision) { try await $0.prepareHTTPS(index: index, expectedRevision: $1) }
     }
-    private func prepareSource<Request: Sendable>(index: Int, expectedRevision: UInt64?, action: @Sendable (any CoreService, UInt64) async throws -> Request) async -> Request? {
+    private func prepareSource<Request: Sendable>(expectedRevision: UInt64?, action: @Sendable (any CoreService, UInt64) async throws -> Request) async -> Request? {
         guard let service, let revision = snapshot?.model?.revision else { return nil }
         guard expectedRevision == nil || expectedRevision == revision else {
             error = "That source has changed. Please select it again."

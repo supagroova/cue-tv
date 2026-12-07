@@ -68,6 +68,7 @@ intptr_t cue_core_account_identity(uint64_t handle, uint8_t *output, size_t capa
 // Caller owns the buffer; pointers must refer to valid memory for the supplied size.
 intptr_t cue_core_snapshot(uint64_t handle, uint8_t *output, size_t capacity);
 // One private handoff slot per session; 0 is busy/unavailable. Tickets are never reused.
+uint64_t cue_core_request_feed_torrent(uint64_t handle, const uint8_t *input, size_t length);
 uint64_t cue_core_request_torrent(uint64_t handle, size_t index, uint64_t revision);
 // HTTPS request uses the same exclusive slot, ticket validation and take/discard functions.
 uint64_t cue_core_request_https(uint64_t handle, size_t index, uint64_t revision);

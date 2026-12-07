@@ -1208,3 +1208,19 @@ The parser accepted five releases from a curl-fetched Lioness feed and
 matched one to S03E08 (`d40f064404654abc8ae8b5884cbc23fc`). The application's
 URLSession transport timed out in the Mac command-line probe. Live tvOS
 transport, Core admission, playback and the feed manager are pending.
+
+## showRSS playback proof
+
+The live Lioness feed retry passed from the Mac and tvOS simulator using the
+app's transport (import receipts `85369119d4044778b88cd543e48787b4` and
+`d2c009d58a3d467b8046861052f45f0d`).
+
+The playback branch uses a local RSS and Stremio fixture to prove admission,
+peer playback, file selection, seek and resume through the Sources screen.
+Run `scripts/fixtures/check-journey.sh "$DESTINATION" StandaloneJourneyTests/testShowRSSReleasePlaysAndResumes`.
+The stable simulator run (`9e74331b34194f2b8b9200c10dbd6e8f`) decoded the
+correct episode, sought forward and restored 22 seconds after relaunch.
+Earlier failures at the file picker and seek-control focus are retained.
+The locked Core suite passed (`5b19d162edba478a9eb141b369470860`).
+Public subscriptions and normal app entry, personal feeds, and physical
+Apple TV validation remain pending.

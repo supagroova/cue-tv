@@ -351,6 +351,19 @@ async fn own(
                                 }
                                 Ok(())
                             },
+                            Command::PrepareFeedTorrent { ticket, source } => {
+                                let result = session.prepare_feed_torrent(source).await;
+                                let value = match result {
+                                    Ok(request) => json!({"version":1,"session":handle,"ticket":ticket,"request":request,"error":null}),
+                                    Err(error) => json!({"version":1,"session":handle,"ticket":ticket,"request":null,"error":error}),
+                                };
+                                if let (Ok(bytes), Ok(mut handoff)) = (serde_json::to_vec(&value), entry.handoff.lock()) {
+                                    if handoff.ticket == ticket && !entry.stop.is_cancelled() {
+                                        handoff.reply = Some(bytes);
+                                    }
+                                }
+                                Ok(())
+                            },
                             Command::PrepareHttps { ticket, index, revision } => {
                                 let result = session.prepare_https(index, revision).await;
                                 let value = match result {
@@ -568,6 +581,8 @@ enum Command {
         revision: u64,
     },
     #[serde(skip)]
+    PrepareFeedTorrent { ticket: u64, source: crate::sources::FeedTorrent },
+    #[serde(skip)]
     PrepareHttps {
         ticket: u64,
         index: usize,
@@ -653,6 +668,7 @@ impl Command {
             | Self::DiscoverSubtitles { .. }
             | Self::PrepareTorrent { .. }
             | Self::PrepareHttps { .. }
+            | Self::PrepareFeedTorrent { .. }
             | Self::AppleLogin(..)
             | Self::Login { .. }
             | Self::Reauthenticate { .. } => false,
@@ -933,14 +949,29 @@ pub extern "C" fn cue_core_release(handle: u64) -> i32 {
 /// Starts one bounded handoff per session. Zero means unavailable or busy.
 #[unsafe(no_mangle)]
 pub extern "C" fn cue_core_request_torrent(handle: u64, index: usize, revision: u64) -> u64 {
-    request_source(handle, index, revision, false)
+    request_source(handle, |ticket| Command::PrepareTorrent { ticket, index, revision })
 }
 /// Uses the same one-ticket handoff slot and take/cancel functions as torrents.
 #[unsafe(no_mangle)]
 pub extern "C" fn cue_core_request_https(handle: u64, index: usize, revision: u64) -> u64 {
-    request_source(handle, index, revision, true)
+    request_source(handle, |ticket| Command::PrepareHttps { ticket, index, revision })
 }
-fn request_source(handle: u64, index: usize, revision: u64, https: bool) -> u64 {
+/// Requests a local source for the currently selected video.
+/// # Safety
+/// Input must be readable for length bytes. It is decoded before returning.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cue_core_request_feed_torrent(handle: u64, input: *const u8, length: usize) -> u64 {
+    catch_unwind(AssertUnwindSafe(|| {
+        if input.is_null() || length == 0 || length > 40 * 1024 {
+            return 0;
+        }
+        let bytes = unsafe { std::slice::from_raw_parts(input, length) };
+        let Ok(source) = serde_json::from_slice::<crate::sources::FeedTorrent>(bytes) else { return 0 };
+        request_source(handle, |ticket| Command::PrepareFeedTorrent { ticket, source })
+    })).unwrap_or(0)
+}
+
+fn request_source(handle: u64, command: impl FnOnce(u64) -> Command) -> u64 {
     catch_unwind(AssertUnwindSafe(|| {
         let Some(entry) = lookup(handle) else {
             return 0;
@@ -961,19 +992,7 @@ fn request_source(handle: u64, index: usize, revision: u64, https: bool) -> u64 
         handoff.reply = None;
         if entry
             .commands
-            .try_send(if https {
-                Command::PrepareHttps {
-                    ticket,
-                    index,
-                    revision,
-                }
-            } else {
-                Command::PrepareTorrent {
-                    ticket,
-                    index,
-                    revision,
-                }
-            })
+            .try_send(command(ticket))
             .is_err()
         {
             *handoff = Handoff::default();

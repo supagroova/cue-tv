@@ -4,6 +4,9 @@ import CoreFoundation
 
 /// Opt-in: scripts/fixtures/serve-addon.py supplies real Stremio protocol resources.
 nonisolated final class StandaloneJourneyTests: XCTestCase {
+    @MainActor func testShowRSSReleasePlaysAndResumes() throws {
+        try journey(play: true, resume: true, relaunch: true, feed: true)
+    }
     @MainActor func testBackRestoresSelectedEpisodeAndTitle() throws { try journey(play: false) }
     @MainActor func testSelectedEpisodePlaysFromPeerAndCloses() throws { try journey(play: true, resume: true) }
     @MainActor func testHomeInterruptionReturnsToSourceAndPreservesResume() throws { try journey(play: true, resume: true, background: true) }
@@ -168,9 +171,19 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
         attachment.lifetime = .keepAlways
         add(attachment)
     }
-    @MainActor private func journey(play: Bool, resume: Bool = false, background: Bool = false, relaunch: Bool = false, abrupt: Bool = false, captions: Bool = false, filterSeason: Bool = false, watched: Bool = false) throws {
+    @MainActor private func journey(play: Bool, resume: Bool = false, background: Bool = false, relaunch: Bool = false, abrupt: Bool = false, captions: Bool = false, filterSeason: Bool = false, watched: Bool = false, feed: Bool = false) throws {
         let app = XCUIApplication()
         app.launchEnvironment["CUE_JOURNEY_FIXTURE"] = "1"
+        if feed { app.launchEnvironment["CUE_JOURNEY_SHOWRSS"] = "1" }
+        func chooseFeedFile() {
+            guard feed else { return }
+            let file = app.buttons.containing(NSPredicate(format: "label ENDSWITH %@", "episode02.mp4")).firstMatch
+            XCTAssertTrue(file.waitForExistence(timeout: 20))
+            if app.buttons["Close"].hasFocus { XCUIRemote.shared.press(.up) }
+            for _ in 0..<4 where !file.hasFocus { XCUIRemote.shared.press(.down) }
+            XCTAssertTrue(file.hasFocus)
+            XCUIRemote.shared.press(.select)
+        }
         if relaunch { app.launchEnvironment["CUE_JOURNEY_STORAGE"] = UUID().uuidString }
         if abrupt { app.launchEnvironment["CUE_JOURNEY_ABRUPT_EXIT"] = "1" }
         let captureTour = play && resume && !background && !relaunch
@@ -233,11 +246,12 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Torrent · Size unknown"].exists)
         XCTAssertTrue(app.staticTexts["Owned synthetic H.264/AAC"].exists)
         if play {
-            let source = app.buttons["Owned peer fixture cue-owned-2:2:2"]
+            let source = app.buttons[feed ? "Owned showRSS 2x02" : "Owned peer fixture cue-owned-2:2:2"]
             for _ in 0..<8 where !source.hasFocus { XCUIRemote.shared.press(.down) }
             XCTAssertTrue(source.hasFocus)
             if captureTour { captureScreen(app, named: "Tour 4 - Source selection") }
             XCUIRemote.shared.press(.select)
+            chooseFeedFile()
             let clock = app.staticTexts["source-playback-time"]
             XCTAssertTrue(clock.waitForExistence(timeout: 25))
             expectation(for: NSPredicate { _, _ in clock.exists && (Int(clock.label.dropLast()) ?? 0) >= (abrupt ? 20 : (resume ? 8 : 3)) }, evaluatedWith: nil)
@@ -297,6 +311,21 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(Int(clock.label.dropLast()) ?? 0, positionBeforeReselect - 1)
                 XCUIRemote.shared.press(.down)
             }
+            if feed {
+                let beforeSeek = try XCTUnwrap(Int(clock.label.dropLast()))
+                let forward = app.buttons["Forward 10 seconds"]
+                let pause = app.buttons["Pause"]
+                let back = app.buttons["Back 10 seconds"]
+                for _ in 0..<4 where !forward.hasFocus && !pause.hasFocus && !back.hasFocus {
+                    XCUIRemote.shared.press(.up)
+                }
+                for _ in 0..<3 where !forward.hasFocus { XCUIRemote.shared.press(.right) }
+                XCTAssertTrue(forward.hasFocus, app.debugDescription)
+                XCUIRemote.shared.press(.select)
+                expectation(for: NSPredicate { _, _ in (Int(clock.label.dropLast()) ?? 0) >= beforeSeek + 8 }, evaluatedWith: nil)
+                waitForExpectations(timeout: 10)
+                for _ in 0..<4 where !app.buttons["Close"].hasFocus { XCUIRemote.shared.press(.down) }
+            }
             XCTAssertTrue(app.buttons["Close"].hasFocus)
             let lastVisibleSeconds = try XCTUnwrap(Int(clock.label.dropLast()))
             if abrupt {
@@ -354,6 +383,7 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
                 for _ in 0..<3 where !resumeButton.hasFocus { XCUIRemote.shared.press(.up) }
                 XCTAssertTrue(resumeButton.hasFocus)
                 XCUIRemote.shared.press(.select)
+                chooseFeedFile()
                 XCTAssertTrue(clock.waitForExistence(timeout: 25))
                 expectation(for: NSPredicate { _, _ in clock.exists && (Int(clock.label.dropLast()) ?? 0) >= savedSeconds - 1 }, evaluatedWith: nil)
                 waitForExpectations(timeout: 5)
@@ -372,6 +402,7 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
                 for _ in 0..<3 where !restart.hasFocus { XCUIRemote.shared.press(.up) }
                 XCTAssertTrue(restart.hasFocus)
                 XCUIRemote.shared.press(.select)
+                chooseFeedFile()
                 XCTAssertTrue(clock.waitForExistence(timeout: 25))
                 expectation(for: NSPredicate { _, _ in clock.exists && (Int(clock.label.dropLast()) ?? 0) >= 1 }, evaluatedWith: nil)
                 waitForExpectations(timeout: 5)

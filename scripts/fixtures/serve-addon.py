@@ -24,6 +24,17 @@ class Handler(BaseHTTPRequestHandler):
     retry_failed = False
     def do_GET(self):
         path = unquote(urlsplit(self.path).path)
+        if path == "/showrss-fixture.rss":
+            payload = (f'<rss version="2.0" xmlns:tv="https://showrss.info"><channel><item>'
+                       f'<title>Owned showRSS 2x02</title><tv:external_id>42</tv:external_id>'
+                       f'<link>magnet:?xt=urn:btih:{INFO_HASH}&amp;tr=http://127.0.0.1:42427/announce</link>'
+                       '</item></channel></rss>').encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/rss+xml")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+            return
         if path == "/captions.vtt":
             payload = b"WEBVTT\n\n00:00:00.000 --> 00:00:36.000\nOWNED CAPTION\n"
             self.send_response(200)

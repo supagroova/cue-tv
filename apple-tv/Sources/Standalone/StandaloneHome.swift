@@ -3,11 +3,13 @@ import SwiftUI
 struct StandaloneHome: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var model: StandaloneModel
+    private let feedSources: [String: [String: [ShowRSSRelease]]]
     private let makeSignIn: @MainActor () -> AccountSignInModel
-    init(model: StandaloneModel = StandaloneModel(), makeSignIn: @escaping @MainActor () -> AccountSignInModel = { AccountSignInModel() }) {
+    init(model: StandaloneModel = StandaloneModel(), feedSources: [String: [String: [ShowRSSRelease]]] = [:], makeSignIn: @escaping @MainActor () -> AccountSignInModel = { AccountSignInModel() }) {
         _model = State(initialValue: model)
         _signIn = State(initialValue: makeSignIn())
         self.makeSignIn = makeSignIn
+        self.feedSources = feedSources
     }
     @State private var confirmSelectionReset = false
     @State private var screen = Screen.catalogs
@@ -24,7 +26,7 @@ struct StandaloneHome: View {
     @State private var detailsOrigin = Screen.titles
     enum Screen: Hashable { case catalogs, titles, library, details, sources }
     enum Row: Hashable {
-        case help, libraryHome, catalog(Int), title(String, String), video(String), movie(String), source(String, Int)
+        case feedSource(String, String), help, libraryHome, catalog(Int), title(String, String), video(String), movie(String), source(String, Int)
     }
     @FocusState private var focusedRow: Row?
     @State private var rememberedRows: [Screen: Row] = [:]
@@ -227,6 +229,20 @@ struct StandaloneHome: View {
                         case .sources:
                             if let sources = state.sources {
                                 if sources.loading { ProgressView("Finding sources…") }
+                                let releases = state.details.flatMap { feedSources[$0.id]?[sources.videoId] } ?? []
+                                if !releases.isEmpty, let details = state.details {
+                                    Text("showRSS").font(.headline)
+                                    ForEach(releases, id: \.hash) { release in
+                                        Button(release.title) {
+                                            rememberedRows[.sources] = .feedSource(sources.videoId, release.hash)
+                                            Task {
+                                                if let request = await model.prepareFeed(release, metaID: details.id, videoID: sources.videoId, revision: state.revision) {
+                                                    selectedSource = SelectedSource(request: .torrent(request))
+                                                }
+                                            }
+                                        }.focused($focusedRow, equals: .feedSource(sources.videoId, release.hash))
+                                    }
+                                }
                                 ForEach(sources.groups) { group in
                                     Text(group.name).font(.headline)
                                     ForEach(group.items, id: \.index) { source in
@@ -248,7 +264,7 @@ struct StandaloneHome: View {
                                         if source.kind == .unsupported { Text("This source format is not supported yet.").font(.caption) }
                                     }
                                 }
-                                if sources.status == .ready, sources.items.isEmpty {
+                                if sources.status == .ready, sources.items.isEmpty, releases.isEmpty {
                                     Text("No sources found for this title. Add a stream add-on or refresh your account’s add-ons.")
                                         .fixedSize(horizontal: false, vertical: true)
                                     Button("Add sources") { showAddons = true }.accessibilityIdentifier("add-sources")

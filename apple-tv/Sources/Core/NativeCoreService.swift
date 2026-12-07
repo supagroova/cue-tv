@@ -516,6 +516,16 @@ actor NativeCoreService: CoreService {
     func prepareTorrent(index: Int, expectedRevision: UInt64) async throws -> CoreTorrentRequest {
         try await prepareSource(index: index, expectedRevision: expectedRevision, https: false)
     }
+    func prepareFeedTorrent(_ release: ShowRSSRelease, metaID: String, videoID: String, expectedRevision: UInt64) async throws -> CoreTorrentRequest {
+        try Task.checkCancellation()
+        guard let handle, retirement == nil else { throw Failure.stopped }
+        let data = try JSONSerialization.data(withJSONObject: [
+            "version": 1, "revision": expectedRevision, "meta_id": metaID,
+            "video_id": videoID, "magnet": release.magnet.absoluteString
+        ])
+        let ticket = data.withUnsafeBytes { cue_core_request_feed_torrent(handle, $0.bindMemory(to: UInt8.self).baseAddress, $0.count) }
+        return try await readPrivateReply(handle: handle, ticket: ticket)
+    }
     func prepareHTTPS(index: Int, expectedRevision: UInt64) async throws -> CoreHTTPSRequest {
         try await prepareSource(index: index, expectedRevision: expectedRevision, https: true)
     }
