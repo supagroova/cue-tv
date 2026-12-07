@@ -465,6 +465,7 @@ async fn own(
                             Command::SetLanguage { language, .. } => session.set_interface_language(&language).await,
                             Command::LoadAddon { url, .. } => session.load_addon(&url).await,
                             Command::InstallAddon { revision, .. } => session.install_addon(revision).await,
+                            Command::RefreshAddons { revision, .. } => session.refresh_addons(revision).await,
                             Command::DetailsVideos { offset, revision, .. } => session.show_details_videos(offset, revision).await,
                             Command::DetailsSeason { season, revision, .. } => session.select_details_season(season, revision).await,
                             Command::LoadSources { index, revision, .. } => session.load_sources(index, revision).await,
@@ -586,6 +587,7 @@ enum Command {
         version: u32,
         url: String,
     },
+    RefreshAddons { version: u32, revision: u64 },
     InstallAddon {
         version: u32,
         revision: u64,
@@ -656,7 +658,7 @@ impl Command {
             | Self::Reauthenticate { .. } => false,
             Self::Logout { version } | Self::RetrySync { version } => *version == 1,
             Self::CancelReauthentication { version, sequence } => *version == 1 && *sequence != 0,
-            Self::InstallAddon { version, .. }
+            Self::RefreshAddons { version, .. } | Self::InstallAddon { version, .. }
             | Self::DetailsSeason { version, .. }
             | Self::DetailsVideos { version, .. }
             | Self::LoadSources { version, .. }

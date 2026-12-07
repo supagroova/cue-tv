@@ -1153,3 +1153,41 @@ restored auth suite 5 passed after token-mutation sensitivity proof
 (`3c5ca5e9215d46cabaac7a7cafc3e819`), plus 29 harness tests. The sign-in UI test was
 also rerun after final layout changes. The normal simulator was booted separately
 from XCTest's isolated instance and installed for the user's real-account check.
+
+## Add-on management — 2026-12-07
+
+Work continues in `.agent-work/phase7` on `codex/addon-management`, stacked on
+`codex/apple-login-focus` / PR #18. The user's real Apple sign-in was confirmed
+in the normal simulator, including library and title navigation; no private
+account data is included in evidence. Physical hardware and large-library visual
+coverage remain pending.
+
+Added Installed / Official / Community / Manifest URL screens, account refresh,
+explicit preview/install, configuration QR handoff and empty-source Add sources.
+See [add-on management](../standalone-tvos/ADDON-MANAGEMENT.md). No add-ons were
+installed into the user's account for testing. Native refresh failures preserve
+identity and installed state. Discovery is bounded and account-independent.
+
+Verification: 125 native tests passed (`331a9cd802cb49de988a3d0e44c64e92`);
+92 simulator unit tests passed (`3ae96df27b244940b1c96470ac656114`). That simulator
+run overlapped a whitespace-only Rust edit and this documentation; Swift source
+was unchanged during the run. Further focused native/UI results follow below.
+
+The three focused native cases pass (`6be8cd32e0e44511bb78428a7fc35782`), including
+rejecting an unconfigured manifest without advancing its operation sequence.
+Remote-navigation UI test passes (`45ea6ac56b9f46768dcde720ff2dfdfd`). Real-account
+manual inspection confirmed Installed, both public directories and a Cinemeta
+manifest preview marked Installed. One earlier preview failed; repeating it
+succeeded without changing transport logic. The opt-in live Core probe passed
+manifest/sequence/install checks but timed out during catalogue retrieval
+(`cbc655eee9de4e559e109fb27a5029ee`); that live-service observation is unresolved,
+not a passing full live journey. An initial live-test invocation used the wrong
+scheme and was corrected to CueTVLive. No networking protections were relaxed.
+
+Final unit rerun: 92 passed (`eb3e90c399124eda8182d66c744a8b58`; only handoff
+text changed during it). After tightening the preview receipt to use the exact
+Core sequence rather than a potentially stale UI snapshot, the stable-tree
+CoreService six tests + add-on navigation test passed
+(`b65dce14bc824aeab494e1c834b164cc`). The final binary is installed in the normal
+simulator with the original account intact. Its Refresh add-ons action visibly
+completed successfully without reauthentication. Harness29 and diff checks pass.

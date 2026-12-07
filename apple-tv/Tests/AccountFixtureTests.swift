@@ -332,6 +332,7 @@ private actor LostRefreshReceiptService: CoreService {
     func snapshot() async throws -> CoreSnapshot { try await native.snapshot() }
     func setInterfaceLanguage(_ language: String) async throws { try await native.setInterfaceLanguage(language) }
     func loadAddon(_ manifestURL: String) async throws { try await native.loadAddon(manifestURL) }
+    func refreshAddons(expectedRevision: UInt64) async throws { try await native.refreshAddons(expectedRevision: expectedRevision) }
     func installAddon(expectedRevision: UInt64) async throws { try await native.installAddon(expectedRevision: expectedRevision) }
     func selectDetailsSeason(_ season: UInt32?, expectedRevision: UInt64) async throws { try await native.selectDetailsSeason(season, expectedRevision: expectedRevision) }
     func showDetailsVideos(offset: Int, expectedRevision: UInt64) async throws { try await native.showDetailsVideos(offset: offset, expectedRevision: expectedRevision) }
