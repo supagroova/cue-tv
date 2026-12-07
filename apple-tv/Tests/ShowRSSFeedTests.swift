@@ -48,6 +48,42 @@ nonisolated final class ShowRSSFeedTests: XCTestCase {
         XCTAssertTrue(ShowRSSSubscriptions(file: file).feeds.isEmpty)
     }
 
+    @MainActor func testPersonalURLStaysInKeychainAndRecentIgnoresUnmatchedItems() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let file = directory.appending(path: "feeds.json")
+        let id = UUID()
+        defer {
+            try? ShowRSSFeedSecrets.remove(id)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let url = try XCTUnwrap(URL(string: "https://showrss.info/user/999999999.rss?magnets=true&namespaces=true&quality=fhd"))
+        XCTAssertTrue(ShowRSSFeed.accepts(url))
+        XCTAssertFalse(ShowRSSFeed.accepts(try XCTUnwrap(URL(string: "https://showrss.example/user/999999999.rss"))))
+        let hash = String(repeating: "b", count: 40)
+        let xml = """
+        <rss version="2.0" xmlns:tv="https://showrss.info"><channel>
+          <item><title>Fixture 1x02</title><link>magnet:?xt=urn:btih:\(hash)</link><tv:external_id>42</tv:external_id>
+          <pubDate>Mon, 7 Dec 2026 10:00:00 +0000</pubDate></item>
+          <item><title>Other 2026-12-07</title><link>magnet:?xt=urn:btih:\(hash)</link><tv:external_id>43</tv:external_id></item>
+        </channel></rss>
+        """
+        let releases = try ShowRSSFeed.parse(Data(xml.utf8))
+        XCTAssertEqual(releases.count, 2)
+        XCTAssertNotNil(releases.first?.published)
+        let feed = ShowRSSSubscriptions.Feed(id: id, url: url, releases: releases,
+            series: [42: .init(imdb: "tt0000042", name: "Fixture", aliases: [])], refreshed: Date())
+        try ShowRSSSubscriptions(file: file).add(feed)
+        let stored = try String(contentsOf: file, encoding: .utf8)
+        XCTAssertFalse(stored.contains("999999999"))
+        XCTAssertFalse(stored.contains("quality=fhd"))
+        let reopened = ShowRSSSubscriptions(file: file)
+        XCTAssertEqual(try ShowRSSFeedSecrets.read(id), url)
+        XCTAssertEqual(reopened.recent.map(\.series.imdb), ["tt0000042"])
+        XCTAssertEqual(reopened.unresolved(try XCTUnwrap(reopened.feeds.first)).map(\.title), ["Other 2026-12-07"])
+        try reopened.remove(id)
+        XCTAssertThrowsError(try ShowRSSFeedSecrets.read(id))
+    }
+
     func testRejectsMalformedXMLAndDTD() {
         for xml in ["<rss version=\"2.0\"><channel>", "<!DOCTYPE rss><rss version=\"2.0\"><channel/></rss>"] {
             XCTAssertThrowsError(try ShowRSSFeed.parse(Data(xml.utf8)))

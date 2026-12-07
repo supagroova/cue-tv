@@ -425,6 +425,9 @@ actor NativeCoreService: CoreService {
         try dispatch(["version": 1, "action": "source_window", "offset": offset, "revision": expectedRevision])
     }
 
+    func loadFeedSeries(_ id: String, expectedRevision: UInt64) throws {
+        try dispatch(["action": "load_feed_series", "version": 1, "id": id, "revision": expectedRevision])
+    }
     func loadDetails(index: Int, expectedRevision: UInt64) throws {
         guard index >= 0 && index < 24 else { throw Failure.invalidRequest }
         try dispatch(["version": 1, "action": "load_details", "index": index, "revision": expectedRevision])

@@ -25,9 +25,9 @@ struct StandaloneHome: View {
     @State private var accountError: String?
     @State private var selectedSource: SelectedSource?
     @State private var detailsOrigin = Screen.titles
-    enum Screen: Hashable { case catalogs, titles, library, details, sources }
+    enum Screen: Hashable { case catalogs, titles, library, recent, details, sources }
     enum Row: Hashable {
-        case feedSource(String, String), help, libraryHome, catalog(Int), title(String, String), video(String), movie(String), source(String, Int)
+        case recent(String), feedSource(String, String), help, libraryHome, catalog(Int), title(String, String), video(String), movie(String), source(String, Int)
     }
     @FocusState private var focusedRow: Row?
     @State private var rememberedRows: [Screen: Row] = [:]
@@ -36,7 +36,7 @@ struct StandaloneHome: View {
         switch screen {
         case .sources: screen = .details
         case .details: screen = detailsOrigin
-        case .titles, .library: screen = .catalogs
+        case .titles, .library, .recent: screen = .catalogs
         case .catalogs: break
         }
     }
@@ -112,6 +112,10 @@ struct StandaloneHome: View {
                     VStack(alignment: .leading, spacing: 18) {
                         switch screen {
                         case .catalogs:
+                            if !showRSS.recent.isEmpty {
+                                Button("Recently released · showRSS") { screen = .recent }
+                                    .focused($focusedRow, equals: .recent("home"))
+                            }
                             Button("My library") {
                                 rememberedRows[.catalogs] = .libraryHome
                                 Task { if await model.perform(expectedRevision: state.revision, { try await $0.showLibrary(offset: state.library?.offset ?? 0, expectedRevision: $1) }) { screen = .library } }
@@ -170,6 +174,20 @@ struct StandaloneHome: View {
                                     Button("More saved titles") { Task { await model.perform(expectedRevision: state.revision) { try await $0.showLibrary(offset: library.offset + library.items.count, expectedRevision: $1) } } }
                                 }
                             }
+                        case .recent:
+                            Text("Recently released").font(.title)
+                            ForEach(showRSS.recent) { entry in
+                                Button(entry.release.title) {
+                                    rememberedRows[.recent] = .recent(entry.id)
+                                    Task {
+                                        if await model.perform(expectedRevision: state.revision, { service, revision in
+                                            guard let native = service as? NativeCoreService else { throw NativeCoreService.Failure.invalidRequest }
+                                            try await native.loadFeedSeries(entry.series.imdb, expectedRevision: revision)
+                                        }) { detailsOrigin = .recent; screen = .details }
+                                    }
+                                }.focused($focusedRow, equals: .recent(entry.id))
+                            }
+                            if showRSS.recent.isEmpty { Text("No matched releases yet.") }
                         case .details:
                             if let details = state.details {
                                 Text(details.name ?? "Title").font(.title)

@@ -11,7 +11,7 @@ final class ShowRSSSubscriptions {
 
     nonisolated struct Feed: Codable, Identifiable, Sendable {
         let id: UUID
-        let url: URL
+        var url: URL?
         var releases: [ShowRSSRelease]
         var series: [Int: Series]
         var refreshed: Date
@@ -20,6 +20,31 @@ final class ShowRSSSubscriptions {
     nonisolated private struct Saved: Codable {
         let version: Int
         let feeds: [Feed]
+    }
+
+    nonisolated struct Recent: Identifiable {
+        let series: Series
+        let release: ShowRSSRelease
+        let id: String
+    }
+
+    var recent: [Recent] {
+        let entries = feeds.flatMap { feed in
+            feed.releases.compactMap { release -> Recent? in
+                guard let id = release.externalID, let series = feed.series[id],
+                      let episode = release.episode else { return nil }
+                return Recent(series: series, release: release,
+                    id: "\(series.imdb):\(episode.season):\(episode.number)")
+            }
+        }.sorted { ($0.release.published ?? .distantPast) > ($1.release.published ?? .distantPast) }
+        var seen = Set<String>()
+        return Array(entries.filter { seen.insert($0.id).inserted }.prefix(24))
+    }
+
+    func unresolved(_ feed: Feed) -> [ShowRSSRelease] {
+        feed.releases.filter { release in
+            release.episode == nil || release.externalID.flatMap { feed.series[$0] } == nil
+        }
     }
 
     private(set) var feeds: [Feed] = []
@@ -56,14 +81,31 @@ final class ShowRSSSubscriptions {
     }
 
     func add(_ feed: Feed) throws {
-        guard !busy, feeds.count < 12, !feeds.contains(where: { $0.url == feed.url }) else {
+        guard !busy, feeds.count < 12, let url = feed.url, ShowRSSFeed.accepts(url),
+              !feeds.contains(where: { (try? address(for: $0)) == url }) else {
             throw ShowRSSFeed.Failure.invalidFeed
         }
-        try persist(feeds + [feed])
+        var saved = feed
+        if ShowRSSFeed.isPersonal(url) {
+            try ShowRSSFeedSecrets.store(url, for: feed.id)
+            saved.url = nil
+        }
+        do { try persist(feeds + [saved]) }
+        catch {
+            if saved.url == nil { try? ShowRSSFeedSecrets.remove(feed.id) }
+            throw error
+        }
     }
 
     func remove(_ id: UUID) throws {
-        try persist(feeds.filter { $0.id != id })
+        guard let feed = feeds.first(where: { $0.id == id }) else { return }
+        let privateURL = feed.url == nil ? try? address(for: feed) : nil
+        if feed.url == nil { try ShowRSSFeedSecrets.remove(id) }
+        do { try persist(feeds.filter { $0.id != id }) }
+        catch {
+            if let privateURL { try? ShowRSSFeedSecrets.store(privateURL, for: id) }
+            throw error
+        }
         failed.remove(id)
     }
 
@@ -74,7 +116,8 @@ final class ShowRSSSubscriptions {
         let cutoff = Date().addingTimeInterval(-30 * 60)
         for feed in feeds where !dueOnly || feed.refreshed < cutoff {
             do {
-                let fresh = try await Self.load(feed.url, previous: feed)
+                var fresh = try await Self.load(address(for: feed), previous: feed)
+                fresh.url = feed.url
                 try Task.checkCancellation()
                 guard feeds.contains(where: { $0.id == feed.id }) else { continue }
                 try persist(feeds.map { $0.id == feed.id ? fresh : $0 })
@@ -101,8 +144,13 @@ final class ShowRSSSubscriptions {
         }.filter { seen.insert($0.hash).inserted }
     }
 
+    private func address(for feed: Feed) throws -> URL {
+        if let url = feed.url { return url }
+        return try ShowRSSFeedSecrets.read(feed.id)
+    }
+
     private nonisolated static func load(_ url: URL, previous: Feed?) async throws -> Feed {
-        let fresh = try await ShowRSSFeed.loadPublic(url)
+        let fresh = try await ShowRSSFeed.load(url)
         var series = previous?.series ?? [:]
         let candidates = Set(fresh.compactMap(\.externalID)).filter { $0 > 0 }.sorted()
         for id in candidates.prefix(24) where series[id] == nil {
