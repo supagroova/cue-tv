@@ -12,6 +12,9 @@
 
 ## Objective and ordering
 
+The [showRSS implementation plan](SHOWRSS-IMPLEMENTATION-PLAN.md) covers
+feed import, episode matching and playback through the standalone app.
+
 Prove raw torrent playback on the user's **Apple TV 4K A2737, 64 GB, user-reported tvOS 27.2**, before investing in account integration or catalogue UI. Normal playback must run entirely within Cue TV, without Android, DietPi, the development Mac, a paid debrid service or an external player.
 
 This document plans implementation; none of the new engine, player or physical-device tests described here has been completed. The existing unsigned build and five tests establish only the old application baseline. The PRD's proposed defaults remain planning assumptions: one profile, public BitTorrent v1, films and series, 1080p SDR initially, guest/account modes and no unattended seeding.
