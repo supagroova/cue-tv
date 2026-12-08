@@ -1405,3 +1405,9 @@ Source paging controls appear above the list. More sources is a preferred focus 
 ### One provider fails while another can play
 
 The owned fixture installed two distinct providers for the same film. One returned HTTP 503 and the other returned a compatible torrent. The isolated simulator advanced playback and restored focus to Play on Back. The fixture recorded two source lookups and two tracker announces. Xcode result: Test-SittingRoomTV-2026.12.08_20-57-04-+0100.xcresult. GitHub CI and physical Apple TV verification remain pending.
+
+### Library focus and watched actions
+
+The library focuses a saved title when opened and returns focus to My library when closed. The episode journey uses hold Select to mark and unmark Season 2, Episode 2, checks that the adjacent episode stays unwatched, and verifies focus after closing the source picker. The film journey changes watched state, reopens the details, starts the owned torrent, and uses Back to hide transport controls and then return focus to Play.
+
+Verification used the isolated tvOS simulator, the local Stremio journey fixture and the owned loopback torrent peer. GitHub CI and physical Apple TV verification remain pending.

@@ -196,7 +196,10 @@ struct StandaloneHome: View {
         case .details: episodeFilter = nil; screen = detailsOrigin
         case .titles: screen = titlesOrigin
         case .discover: screen = .search
-        case .library, .search, .settings: screen = .catalogs
+        case .library:
+            rememberedRows[.catalogs] = .libraryHome
+            screen = .catalogs
+        case .search, .settings: screen = .catalogs
         case .catalogs: break
         }
     }
@@ -647,6 +650,7 @@ struct StandaloneHome: View {
                         }
                     }
                 }
+                .focused($focusedRow, equals: .libraryHome)
                 Button("Settings") { screen = .settings }
             }.focusSection()
             if let accountError { Text(accountError).foregroundStyle(.orange) }
@@ -744,7 +748,9 @@ struct StandaloneHome: View {
                                     Button(title.name) {
                                         rememberedRows[.library] = .title(title.kind, title.id)
                                         Task { if await model.perform(expectedRevision: state.revision, { try await $0.loadLibraryDetails(index: index, expectedRevision: $1) }) { detailsOrigin = .library; screen = .details } }
-                                    }.focused($focusedRow, equals: .title(title.kind, title.id))
+                                    }
+                                    .focused($focusedRow, equals: .title(title.kind, title.id))
+                                    .prefersDefaultFocus(index == 0 && rememberedRows[.library] == nil, in: contentFocus)
                                 }
                                 if library.total == 0 { Text("Your library is empty. Add a title from its details.") }
                                 if library.offset > 0 {
@@ -1045,6 +1051,10 @@ struct StandaloneHome: View {
             await Task.yield()
             switch screen {
             case .catalogs where needsSourceSetup: focusedRow = sourceSetupReturn
+            case .library:
+                focusedRow = rememberedRows[.library] ?? model.snapshot?.model?.library?.items.first.map {
+                    .title($0.kind, $0.id)
+                }
             case .settings: focusedRow = .settingsSources
             default: focusedRow = rememberedRows[screen]
             }

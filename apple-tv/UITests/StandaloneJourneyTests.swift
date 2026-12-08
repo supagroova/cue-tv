@@ -64,7 +64,7 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
         if library {
             let add = app.buttons["Add to library"]
             XCTAssertTrue(add.waitForExistence(timeout: 5))
-            for _ in 0..<8 where !add.hasFocus { XCUIRemote.shared.press(.down) }
+            for _ in 0..<8 where !add.hasFocus { XCUIRemote.shared.press(.up) }
             XCTAssertTrue(add.hasFocus)
             XCUIRemote.shared.press(.select)
             if browseLibrary {
@@ -77,7 +77,9 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
                 XCUIRemote.shared.press(.menu)
                 let myLibrary = app.buttons["My library"]
                 XCTAssertTrue(myLibrary.waitForExistence(timeout: 5))
-                for _ in 0..<20 where !myLibrary.hasFocus { XCUIRemote.shared.press(.up) }
+                for _ in 0..<8 where !myLibrary.hasFocus { XCUIRemote.shared.press(.up) }
+                for _ in 0..<4 where !myLibrary.hasFocus { XCUIRemote.shared.press(.left) }
+                for _ in 0..<4 where !myLibrary.hasFocus { XCUIRemote.shared.press(.right) }
                 XCTAssertTrue(myLibrary.hasFocus)
                 XCUIRemote.shared.press(.select)
                 XCTAssertTrue(title.waitForExistence(timeout: 5))
@@ -88,7 +90,7 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
             }
             let remove = app.buttons["Remove from library"]
             XCTAssertTrue(remove.waitForExistence(timeout: 5))
-            for _ in 0..<8 where !remove.hasFocus { XCUIRemote.shared.press(.down) }
+            for _ in 0..<8 where !remove.hasFocus { XCUIRemote.shared.press(.up) }
             XCTAssertTrue(remove.hasFocus)
             XCUIRemote.shared.press(.select)
             XCTAssertTrue(add.waitForExistence(timeout: 5))
@@ -106,7 +108,7 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
         if watched {
             let mark = app.buttons["Mark as watched"]
             XCTAssertTrue(mark.waitForExistence(timeout: 5))
-            for _ in 0..<8 where !mark.hasFocus { XCUIRemote.shared.press(.down) }
+            for _ in 0..<8 where !mark.hasFocus { XCUIRemote.shared.press(.up) }
             XCTAssertTrue(mark.hasFocus)
             XCUIRemote.shared.press(.select)
             let unmark = app.buttons["Mark as unwatched"]
@@ -117,7 +119,7 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
             XCTAssertTrue(title.hasFocus)
             XCUIRemote.shared.press(.select)
             XCTAssertTrue(unmark.waitForExistence(timeout: 5))
-            for _ in 0..<8 where !unmark.hasFocus { XCUIRemote.shared.press(.down) }
+            for _ in 0..<8 where !unmark.hasFocus { XCUIRemote.shared.press(.up) }
             XCTAssertTrue(unmark.hasFocus)
             XCUIRemote.shared.press(.select)
             XCTAssertTrue(mark.waitForExistence(timeout: 5))
@@ -169,10 +171,12 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
         expectation(for: NSPredicate { _, _ in (clock.playbackSeconds ?? 0) >= 2 }, evaluatedWith: nil)
         waitForExpectations(timeout: 12)
         XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(app.buttons["source-show-controls"].waitForExistence(timeout: 5))
         XCUIRemote.shared.press(.menu)
-        let restored = NSPredicate { _, _ in choose.exists && choose.hasFocus }
-        expectation(for: restored, evaluatedWith: nil)
-        waitForExpectations(timeout: 8)
+        let restored = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            choose.exists && choose.hasFocus
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [restored], timeout: 8), .completed, app.debugDescription)
         XCTAssertEqual(choose.label, "Play")
         XCUIRemote.shared.press(.menu)
         XCTAssertTrue(title.waitForExistence(timeout: 5))
@@ -425,21 +429,48 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
         let episode = app.buttons["episode-cue-owned-2:2:2"]
         XCTAssertTrue(episode.waitForExistence(timeout: 5))
         let firstCard = app.buttons[filterSeason ? "episode-cue-owned-2:2:1" : "episode-cue-owned-2:1:1"]
-        for _ in 0..<8 where !episode.hasFocus && !firstCard.hasFocus { XCUIRemote.shared.press(.down) }
-        for _ in 0..<8 where !episode.hasFocus && !firstCard.hasFocus { XCUIRemote.shared.press(.up) }
+        if watched {
+            let primary = app.buttons["title-primary-play"]
+            let episodes = app.buttons["title-episodes"]
+            for _ in 0..<8 where !primary.hasFocus && !episodes.hasFocus { XCUIRemote.shared.press(.down) }
+            for _ in 0..<8 where !primary.hasFocus && !episodes.hasFocus { XCUIRemote.shared.press(.up) }
+            if primary.hasFocus { XCUIRemote.shared.press(.right) }
+            XCTAssertTrue(episodes.hasFocus, app.debugDescription)
+            XCUIRemote.shared.press(.select)
+            XCTAssertTrue(firstCard.hasFocus)
+        } else {
+            for _ in 0..<8 where !episode.hasFocus && !firstCard.hasFocus { XCUIRemote.shared.press(.down) }
+            for _ in 0..<8 where !episode.hasFocus && !firstCard.hasFocus { XCUIRemote.shared.press(.up) }
+        }
         for _ in 0..<8 where !episode.hasFocus { XCUIRemote.shared.press(.right) }
         XCTAssertTrue(episode.hasFocus, app.debugDescription)
         if captureTour { captureScreen(app, named: "Tour 3 - Details and episodes") }
-        if watched {
-            XCUIRemote.shared.press(.right)
-            let mark = app.buttons["Mark as watched: S2 E2"]
-            XCTAssertTrue(mark.hasFocus)
+        let neighbor = app.buttons["episode-cue-owned-2:2:1"]
+        func setEpisodeWatched(_ watched: Bool) {
+            let action = watched ? "Mark as watched" : "Mark as unwatched"
+            XCUIRemote.shared.press(.select, forDuration: 1)
+            let item = app.cells.containing(.other, identifier: action).firstMatch
+            XCTAssertTrue(item.waitForExistence(timeout: 5), app.debugDescription)
+            let choose = app.cells.containing(.other, identifier: "Choose Source").firstMatch
+            XCTAssertTrue(choose.exists, app.debugDescription)
+            let offset = CGVector(dx: item.frame.midX - choose.frame.midX, dy: item.frame.midY - choose.frame.midY)
+            XCTAssertNotEqual(offset, .zero, app.debugDescription)
+            if abs(offset.dx) > abs(offset.dy) {
+                XCUIRemote.shared.press(offset.dx > 0 ? .right : .left)
+            } else {
+                XCUIRemote.shared.press(offset.dy > 0 ? .down : .up)
+            }
             XCUIRemote.shared.press(.select)
-            XCTAssertTrue(app.buttons["Mark as unwatched: S2 E2"].waitForExistence(timeout: 5))
-            XCTAssertTrue(app.buttons["Mark as watched: S2 E1"].exists)
-            XCTAssertTrue(app.buttons["Add to library"].exists)
-            XCUIRemote.shared.press(.left)
+            let changed = NSPredicate { _, _ in episode.exists && episode.label.contains("Watched") == watched }
+            expectation(for: changed, evaluatedWith: nil)
+            waitForExpectations(timeout: 5)
+            XCTAssertTrue(neighbor.exists, app.debugDescription)
+            XCTAssertFalse(neighbor.label.contains("Watched"))
             XCTAssertTrue(episode.hasFocus)
+        }
+        if watched {
+            setEpisodeWatched(true)
+            XCTAssertTrue(app.buttons["Add to library"].exists)
         }
         XCUIRemote.shared.press(.select, forDuration: 1)
         XCTAssertTrue(app.cells.containing(.other, identifier: "Choose Source").firstMatch.waitForExistence(timeout: 5))
@@ -630,15 +661,8 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
         XCTAssertTrue(episode.waitForExistence(timeout: 5))
         XCTAssertTrue(episode.hasFocus, "Back must restore the selected stable episode identity")
         if watched {
-            let unmark = app.buttons["Mark as unwatched: S2 E2"]
-            XCTAssertTrue(unmark.waitForExistence(timeout: 5))
-            XCUIRemote.shared.press(.right)
-            XCTAssertTrue(unmark.hasFocus)
-            XCUIRemote.shared.press(.select)
-            XCTAssertTrue(app.buttons["Mark as watched: S2 E2"].waitForExistence(timeout: 5))
-            XCTAssertTrue(app.buttons["Mark as watched: S2 E1"].exists)
-            XCUIRemote.shared.press(.left)
-            XCTAssertTrue(episode.hasFocus)
+            XCTAssertTrue(episode.label.contains("Watched"))
+            setEpisodeWatched(false)
         }
         if filterSeason { XCTAssertFalse(app.buttons["episode-cue-owned-2:1:1"].exists, "Back preserves the season filter") }
         XCUIRemote.shared.press(.menu)
