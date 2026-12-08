@@ -53,12 +53,17 @@ struct JourneyFixtureView: View {
                     service = NativeCoreService(persistence: try await storage.prepare())
                 } else { service = NativeCoreService() }
                 if environment["CUE_JOURNEY_SHOWRSS"] == "1" {
-                    let url = URL(string: fixtureURL + "/showrss-fixture.rss")!
+                    let paged = environment["CUE_JOURNEY_PAGED_FEED"] == "1"
+                    let route = paged ? "/showrss-page-fixture.rss" : "/showrss-fixture.rss"
+                    let url = URL(string: fixtureURL + route)!
                     let (data, _) = try await URLSession.shared.data(from: url)
                     let releases = try ShowRSSFeed.parse(data)
                     if environment["CUE_JOURNEY_DIRECT_EPISODE"] == "1" {
                         showRSS = ShowRSSSubscriptions(fixture: .init(id: UUID(), url: nil, releases: releases,
-                            series: [42: .init(imdb: "tt0000042", name: "Owned series", aliases: [])], refreshed: Date()))
+                            series: paged
+                                ? [43: .init(imdb: "tt0000043", name: "Owned paged series", aliases: [])]
+                                : [42: .init(imdb: "tt0000042", name: "Owned series", aliases: [])],
+                            refreshed: Date()))
                     }
                     feedSources["cue-owned-2"] = ShowRSSEpisodeMatcher.candidates(releases, externalID: 42, videos: [
                         .init(id: "cue-owned-2:2:2", season: 2, episode: 2)

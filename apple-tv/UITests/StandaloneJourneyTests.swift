@@ -182,6 +182,43 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
         XCTAssertEqual(search.value as? String, "feedcheck")
     }
 
+    @MainActor func testSourceFilterFindsAReleaseBeyondTheFirstPage() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let remote = XCUIRemote.shared
+        app.launchEnvironment["CUE_JOURNEY_FIXTURE"] = "1"
+        app.launchEnvironment["CUE_JOURNEY_FIXTURE_PORT"] = "42527"
+        app.launchEnvironment["CUE_JOURNEY_SHOWRSS"] = "1"
+        app.launchEnvironment["CUE_JOURNEY_DIRECT_EPISODE"] = "1"
+        app.launchEnvironment["CUE_JOURNEY_PAGED_FEED"] = "1"
+        app.launch()
+        defer { app.terminate() }
+
+        let show = app.buttons["showrss-show-tt0000043"]
+        XCTAssertTrue(show.waitForExistence(timeout: 10))
+        for _ in 0..<8 where !show.hasFocus { remote.press(.down) }
+        XCTAssertTrue(show.hasFocus)
+        remote.press(.select)
+
+        let empty = app.staticTexts["No matched episodes on this page. Try another page or show all episodes."]
+        XCTAssertTrue(empty.waitForExistence(timeout: 10))
+        let filter = app.buttons["episode-source-filter"]
+        XCTAssertEqual(filter.label, "All episodes")
+        XCTAssertFalse(app.buttons["episode-tt0000043:1:1"].exists)
+        let more = app.buttons["More episodes"]
+        for _ in 0..<12 where !more.hasFocus { remote.press(.down) }
+        for _ in 0..<12 where !more.hasFocus { remote.press(.up) }
+        XCTAssertTrue(more.hasFocus, app.debugDescription)
+        remote.press(.select)
+
+        let match = app.buttons["episode-tt0000043:1:26"]
+        XCTAssertTrue(match.waitForExistence(timeout: 10))
+        XCTAssertTrue(match.label.contains("Source found"))
+        XCTAssertFalse(empty.exists)
+        XCTAssertFalse(app.buttons["episode-tt0000043:1:25"].exists)
+        XCTAssertTrue(app.buttons["Previous episodes"].exists)
+    }
+
     @MainActor private func searchJourney(empty: Bool, retry: Bool = false) throws {
         continueAfterFailure = false
         let query = retry ? "retry" : (empty ? "missing" : "needle")

@@ -1365,3 +1365,7 @@ The first verified match establishes the source-only filter for the current titl
 ### General search availability evidence
 
 The three existing owned search journeys passed for empty results, retry after a provider failure, and Back restoring query and focus. The additional feed-match test passed with both the resolved IMDb match and catalog-only title visible, and the badge only on the exact match. The isolated loopback fixture recorded zero stream and zero tracker requests during the search and focus moves. Xcode result: Test-SittingRoomTV-2026.12.08_20-11-53-+0100.xcresult. The harness passed 29 tests. The opt-in journey script now starts and checks the isolated search fixture when this test is selected. GitHub CI and physical Apple TV verification remain pending.
+
+### Saved feed match beyond the first episode page
+
+A known saved feed keeps the source filter available even when the initial Core page has no exact episode match. The owned simulator verified an empty first page, directional access to More episodes, the exact match on episode 26, and Previous episodes. The adjacent unmatched episode stayed hidden. Xcode result: Test-SittingRoomTV-2026.12.08_20-15-27-+0100.xcresult. The harness passed 29 tests. GitHub CI and physical Apple TV verification remain pending.

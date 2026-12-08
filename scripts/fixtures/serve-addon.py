@@ -12,7 +12,7 @@ INFO_HASH = "66848a1f4b3f287a33b10509f20da4a086a7910d"
 MANIFEST = {
     "id": "org.cue.journey", "version": "1.0.0", "name": "Cue journey fixture",
     "description": "Owned simulator navigation fixture", "types": ["series", "movie"],
-    "resources": ["catalog", {"name": "meta", "types": ["series", "movie"], "idPrefixes": ["cue-owned-", "tt0000042"]},
+    "resources": ["catalog", {"name": "meta", "types": ["series", "movie"], "idPrefixes": ["cue-owned-", "tt0000042", "tt0000043"]},
                   {"name": "stream", "types": ["series", "movie"], "idPrefixes": ["cue-owned-"]},
                   {"name": "subtitles", "types": ["series"], "idPrefixes": ["cue-owned-"]}],
     "catalogs": [{"id": "owned", "type": "series", "name": "Owned series", "extra": [{"name": "search"}]},
@@ -31,9 +31,10 @@ class Handler(BaseHTTPRequestHandler):
                 Handler.request_counts["stream"] += 1
             if path == "/announce":
                 Handler.request_counts["announce"] += 1
-        if path == "/showrss-fixture.rss":
+        if path in ("/showrss-fixture.rss", "/showrss-page-fixture.rss"):
+            number, external_id = ("1x26", 43) if path == "/showrss-page-fixture.rss" else ("2x02", 42)
             payload = (f'<rss version="2.0" xmlns:tv="https://showrss.info"><channel><item>'
-                       f'<title>Owned showRSS 2x02</title><tv:external_id>42</tv:external_id>'
+                       f'<title>Owned showRSS {number}</title><tv:external_id>{external_id}</tv:external_id>'
                        f'<link>magnet:?xt=urn:btih:{INFO_HASH}&amp;tr=http://127.0.0.1:{self.server.server_port}/announce</link>'
                        '</item></channel></rss>').encode()
             self.send_response(200)
@@ -91,6 +92,10 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/stream/movie/cue-owned-film.json":
             body = {"streams": [{"name": "Owned film peer fixture", "infoHash": INFO_HASH,
                                  "fileIdx": 0, "sources": ["tracker:http://127.0.0.1:42427/announce"]}]}
+        elif path == "/meta/series/tt0000043.json":
+            body = {"meta": {"id": "tt0000043", "type": "series", "name": "Owned paged series", "videos": [
+                    {"id": f"tt0000043:1:{episode}", "title": f"Episode {episode}", "season": 1, "episode": episode,
+                     "released": "2024-01-01T00:00:00.000Z"} for episode in range(1, 28)]}}
         elif path == "/meta/series/tt0000042.json" or (path.startswith("/meta/series/cue-owned-") and path.endswith(".json")):
             identity = path.rsplit("/", 1)[1][:-5]
             body = {"meta": {"id": identity, "type": "series", "name": f"Owned series {identity[-1]}",

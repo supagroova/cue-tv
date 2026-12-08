@@ -31,7 +31,7 @@ sleep 0.2
 kill -0 "$journey_pid"
 curl --fail --silent http://127.0.0.1:42427/manifest.json >/dev/null
 case "$journey_test" in
-  StandaloneJourneyTests|StandaloneJourneyTests/testSearchBadgesOnlyTheExactSavedFeedMatch)
+  StandaloneJourneyTests|StandaloneJourneyTests/testSearchBadgesOnlyTheExactSavedFeedMatch|StandaloneJourneyTests/testSourceFilterFindsAReleaseBeyondTheFirstPage)
     python3 scripts/fixtures/serve-addon.py --port 42527 &
     search_pid=$!
     for _ in {1..20}; do
