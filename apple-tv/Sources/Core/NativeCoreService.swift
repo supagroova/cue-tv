@@ -35,7 +35,7 @@ nonisolated struct CoreSnapshot: Decodable, Sendable {
         let addonIndex: Int?; let addonName: String?
         let index: Int; let kind: Kind; let name: String?; let description: String?; let sizeBytes: UInt64?
     }
-    struct Sources: Decodable, Sendable { let status: Addon.Status; let loading: Bool; let videoId: String; let items: [Source]; let offset: Int; let total: Int }
+    struct Sources: Decodable, Sendable { let status: Addon.Status; let loading: Bool; let videoId: String; let items: [Source]; let offset: Int; let total: Int; var supportedTotal: Int? = nil; var providerFailed: Bool? = nil }
     struct Sync: Decodable, Sendable {
         enum State: String, Decodable, Sendable {
             case idle, syncing, waiting

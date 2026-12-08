@@ -53,6 +53,20 @@ pub struct View {
     pub items: Vec<Item>,
     pub offset: usize,
     pub total: usize,
+    pub supported_total: usize,
+    pub provider_failed: bool,
+}
+fn source_kind(stream: &stremio_core::types::resource::Stream) -> &'static str {
+    match &stream.source {
+        StreamSource::Torrent { .. } => "torrent",
+        StreamSource::Url { url } if url.scheme() == "magnet" => "torrent",
+        StreamSource::Url { .. }
+            if crate::playback_source::https(stream).is_ok() =>
+        {
+            "http"
+        }
+        _ => "unsupported",
+    }
 }
 pub fn view(model: &MetaDetails, offset: usize) -> Option<View> {
     view_with_addons(model, offset, &[])
@@ -88,6 +102,10 @@ pub fn view_with_addons(
             "failed"
         },
         loading,
+        supported_total: streams().filter(|(_, stream)| source_kind(stream) != "unsupported").count(),
+        provider_failed: pages().any(|page| {
+            matches!(page.content, Some(Loadable::Err(ref error)) if !matches!(error, ResourceError::EmptyContent))
+        }),
         video_id: selected.id.clone(),
         offset,
         total,
@@ -112,16 +130,7 @@ pub fn view_with_addons(
                             .collect()
                     }),
                     index,
-                    kind: match &stream.source {
-                        StreamSource::Torrent { .. } => "torrent",
-                        StreamSource::Url { url } if url.scheme() == "magnet" => "torrent",
-                        StreamSource::Url { .. }
-                            if crate::playback_source::https(stream).is_ok() =>
-                        {
-                            "http"
-                        }
-                        _ => "unsupported",
-                    },
+                    kind: source_kind(stream),
                     name: stream
                         .name
                         .as_ref()
