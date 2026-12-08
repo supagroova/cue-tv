@@ -887,7 +887,12 @@ struct StandaloneHome: View {
                                         .id("detail-episodes")
                                     }
                                     if details.kind == "movie", details.status == .ready, details.videoTotal == 0 {
-                                        Button("Choose source") {
+                                        let action = switch episodeAvailability(state, videoID: details.id) {
+                                        case .found: "Play"
+                                        case nil: "Check sources"
+                                        case .empty, .unsupported: "Retry sources"
+                                        }
+                                        Button(action) {
                                             rememberedRows[.details] = .movie(details.id)
                                             Task {
                                                 if await model.perform(expectedRevision: state.revision, { try await $0.loadSources(videoIndex: nil, expectedRevision: $1) }) {
@@ -895,6 +900,7 @@ struct StandaloneHome: View {
                                                 }
                                             }
                                         }
+                                        .accessibilityIdentifier("film-primary-play")
                                         .focused($focusedRow, equals: .movie(details.id))
                                         .prefersDefaultFocus(true, in: contentFocus)
                                         .task(id: details.id) {
