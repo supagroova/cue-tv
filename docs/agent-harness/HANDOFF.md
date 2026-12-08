@@ -1421,3 +1421,9 @@ On the isolated tvOS simulator, a single-source film fixture delayed its reply f
 ### Superseded Core stream requests
 
 Core now cancels the previous provider transport when a new source lookup or title supersedes it and when the account signs out. Stream and catalog requests use separate cancellation scopes. The Core session test held the first film's stream request open, switched titles, observed the first HTTP future being dropped, and verified the second film had its own playable source. All 55 Core library tests and 29 harness tests passed. Back and scene deactivation still cancel the app's lookup continuation. An already admitted provider transport on those paths can finish until a subsequent Core selection supersedes it. The tvOS build is pending in CI.
+
+### Cancel the provider when leaving sources
+
+Back and backgrounding leave a loading source picker and ask Core to cancel that lookup. The command carries the source generation, so a delayed cancellation cannot clear a newer selection. Core clears the pending source view while keeping the title details. A backgrounded source picker also drops its automatic playback intent.
+
+All 56 Core library tests passed, including a held provider request that survived an obsolete cancellation and was dropped when its own generation was cancelled. The freshly built tvOS simulator Core passed the remote Back journey. Reopening the same film returned both fixture sources, and the fixture recorded two source lookups and zero tracker announces. The harness passed 29 tests. The background cancellation path and physical Apple TV verification remain pending.

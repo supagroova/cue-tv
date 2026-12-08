@@ -1121,6 +1121,15 @@ async fn ack_barrier_case(stop_during_ack: bool) {
 
 #[tokio::test]
 async fn superseding_a_source_lookup_drops_the_old_provider_request() {
+    exercise_pending_source_lookup(false).await;
+}
+
+#[tokio::test]
+async fn abandoning_a_source_lookup_cancels_only_its_generation() {
+    exercise_pending_source_lookup(true).await;
+}
+
+async fn exercise_pending_source_lookup(explicit_cancel: bool) {
     use futures::FutureExt;
     use std::time::Duration;
 
@@ -1193,13 +1202,27 @@ async fn superseding_a_source_lookup_drops_the_old_provider_request() {
         .await
         .unwrap();
 
+    if explicit_cancel {
+        let generation = session.snapshot().source_generation;
+        session.cancel_sources(generation - 1).await.unwrap();
+        assert!(session.snapshot().sources.unwrap().loading);
+        session.cancel_sources(generation).await.unwrap();
+        tokio::time::timeout(Duration::from_secs(3), dropped.notified())
+            .await
+            .unwrap();
+        let snapshot = session.settled().await.unwrap();
+        assert!(snapshot.sources.is_none());
+        assert_eq!(snapshot.details.unwrap().id, "first");
+    }
     session
         .load_details(1, session.snapshot().revision)
         .await
         .unwrap();
-    tokio::time::timeout(Duration::from_secs(3), dropped.notified())
-        .await
-        .unwrap();
+    if !explicit_cancel {
+        tokio::time::timeout(Duration::from_secs(3), dropped.notified())
+            .await
+            .unwrap();
+    }
     session.settled().await.unwrap();
     session
         .load_sources(None, session.snapshot().revision)

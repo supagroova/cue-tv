@@ -482,6 +482,7 @@ async fn own(
                             Command::DetailsVideos { offset, revision, .. } => session.show_details_videos(offset, revision).await,
                             Command::DetailsSeason { season, revision, .. } => session.select_details_season(season, revision).await,
                             Command::LoadSources { index, revision, .. } => session.load_sources(index, revision).await,
+                            Command::CancelSources { generation, .. } => session.cancel_sources(generation).await,
                             Command::SourceWindow { offset, revision, .. } => session.show_sources(offset, revision).await,
                             Command::LibraryWindow { offset, revision, .. } => session.show_library(offset, revision).await,
                             Command::LibraryDetails { index, revision, .. } => session.load_library_details(index, revision).await,
@@ -623,6 +624,7 @@ enum Command {
         index: Option<usize>,
         revision: u64,
     },
+    CancelSources { version: u32, generation: u64 },
     SourceWindow {
         version: u32,
         offset: usize,
@@ -684,6 +686,7 @@ impl Command {
             | Self::DetailsSeason { version, .. }
             | Self::DetailsVideos { version, .. }
             | Self::LoadSources { version, .. }
+            | Self::CancelSources { version, .. }
             | Self::SourceWindow { version, .. }
             | Self::LibraryWindow { version, .. }
             | Self::LibraryDetails { version, .. }

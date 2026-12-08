@@ -135,7 +135,7 @@ struct StandaloneHome: View {
     }
 
     private var automaticPlaybackKey: SourceLoadKey? {
-        guard screen == .sources, let automaticSource, let state = model.snapshot?.model,
+        guard scenePhase == .active, screen == .sources, let automaticSource, let state = model.snapshot?.model,
               let sources = state.sources, sources.videoId == automaticSource.videoID,
               state.revision != automaticSource.previousRevision, !sources.loading,
               state.details?.status == .ready else { return nil }
@@ -264,7 +264,7 @@ struct StandaloneHome: View {
             case .unsupported: request = nil
             }
         } else { request = nil }
-        if let request, !Task.isCancelled, screen == .sources {
+        if let request, !Task.isCancelled, scenePhase == .active, screen == .sources {
             returnToDetailsAfterPlayback = true
             selectedSource = SelectedSource(request: request, title: state.details?.name, episodeLabel: episodeLabel)
         }
@@ -1100,7 +1100,8 @@ struct StandaloneHome: View {
             cancelSourceLookup()
             retryingSources?.cancel()
         }
-        .onChange(of: screen) { _, next in
+        .onChange(of: screen) { previous, next in
+            if previous == .sources, next != .sources, selectedSource == nil { model.cancelPendingSources() }
             if next != .details { cancelSourceLookup() }
             if next != .sources { retryingSources?.cancel() }
         }
@@ -1143,6 +1144,10 @@ struct StandaloneHome: View {
         .task(id: scenePhase) {
             if scenePhase == .active { await model.retrySync() }
             else if scenePhase == .background {
+                if screen == .sources, selectedSource == nil {
+                    automaticSource = nil
+                    if model.snapshot?.model?.sources?.loading == true { goBack() }
+                }
                 episodeTask?.cancel()
                 retryingSources?.cancel()
             }
