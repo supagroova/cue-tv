@@ -27,6 +27,8 @@ struct JourneyFixtureView: View {
             var owner: NativeCoreService?
             do {
                 let environment = ProcessInfo.processInfo.environment
+                let port = environment["CUE_JOURNEY_FIXTURE_PORT"].flatMap(UInt16.init) ?? 42427
+                let fixtureURL = "http://127.0.0.1:\(port)"
                 let service: NativeCoreService
                 if let rawID = environment["CUE_JOURNEY_STORAGE"] {
                     guard let id = UUID(uuidString: rawID) else { throw CoreStorage.Failure.unsafeDirectory }
@@ -51,7 +53,7 @@ struct JourneyFixtureView: View {
                     service = NativeCoreService(persistence: try await storage.prepare())
                 } else { service = NativeCoreService() }
                 if environment["CUE_JOURNEY_SHOWRSS"] == "1" {
-                    let url = URL(string: "http://127.0.0.1:42427/showrss-fixture.rss")!
+                    let url = URL(string: fixtureURL + "/showrss-fixture.rss")!
                     let (data, _) = try await URLSession.shared.data(from: url)
                     let releases = try ShowRSSFeed.parse(data)
                     if environment["CUE_JOURNEY_DIRECT_EPISODE"] == "1" {
@@ -64,7 +66,7 @@ struct JourneyFixtureView: View {
                 }
                 owner = service
                 try await service.start()
-                try await service.loadAddon("http://127.0.0.1:42427/manifest.json")
+                try await service.loadAddon(fixtureURL + "/manifest.json")
                 var installed = false
                 for _ in 0..<100 {
                     try Task.checkCancellation()

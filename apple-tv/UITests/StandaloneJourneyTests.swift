@@ -142,6 +142,46 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
     @MainActor func testSearchOpensMatchingTitleAndPreservesQueryOnBack() throws { try searchJourney(empty: false) }
     @MainActor func testEmptySearchExplainsResultAndReturnsToQuery() throws { try searchJourney(empty: true) }
     @MainActor func testFailedSearchRetriesWithoutLosingQuery() throws { try searchJourney(empty: false, retry: true) }
+    @MainActor func testSearchBadgesOnlyTheExactSavedFeedMatch() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let remote = XCUIRemote.shared
+        app.launchEnvironment["CUE_JOURNEY_FIXTURE"] = "1"
+        app.launchEnvironment["CUE_JOURNEY_FIXTURE_PORT"] = "42527"
+        app.launchEnvironment["CUE_JOURNEY_SHOWRSS"] = "1"
+        app.launchEnvironment["CUE_JOURNEY_DIRECT_EPISODE"] = "1"
+        app.launch()
+        defer { app.terminate() }
+        openSearch(app)
+
+        let search = app.textFields["home-search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 20))
+        for _ in 0..<8 where !search.hasFocus { remote.press(.down) }
+        XCTAssertTrue(search.hasFocus)
+        remote.press(.select)
+        search.typeText("feedcheck")
+        remote.press(.menu)
+        let catalog = app.buttons["Search TV shows"]
+        for _ in 0..<8 where !catalog.hasFocus { remote.press(.down) }
+        XCTAssertTrue(catalog.hasFocus)
+        remote.press(.select)
+
+        let feed = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Owned feed result")).firstMatch
+        let catalogOnly = app.buttons["Catalog-only result"]
+        XCTAssertTrue(feed.waitForExistence(timeout: 10))
+        XCTAssertTrue(feed.label.contains("In your feeds"))
+        XCTAssertTrue(catalogOnly.exists)
+        XCTAssertFalse(catalogOnly.label.contains("In your feeds"))
+        for _ in 0..<8 where !feed.hasFocus { remote.press(.down) }
+        XCTAssertTrue(feed.hasFocus)
+        remote.press(.right)
+        XCTAssertTrue(catalogOnly.hasFocus)
+        remote.press(.left)
+        XCTAssertTrue(feed.hasFocus)
+        remote.press(.menu)
+        XCTAssertEqual(search.value as? String, "feedcheck")
+    }
+
     @MainActor private func searchJourney(empty: Bool, retry: Bool = false) throws {
         continueAfterFailure = false
         let query = retry ? "retry" : (empty ? "missing" : "needle")
