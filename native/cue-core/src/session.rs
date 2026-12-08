@@ -1458,6 +1458,7 @@ async fn run(
                 env.replace_catalog_requests();
                 details_generation += 1;
                 source_generation += 1;
+                env.replace_stream_requests();
                 pending_playback = None;
                 playback = None;
                 last_closed_playback = None;
@@ -1773,6 +1774,7 @@ async fn run(
                     break;
                 };
                 source_generation = next;
+                env.replace_stream_requests();
                 pending_playback = None;
                 details.streams.clear();
                 details.meta_streams.clear();
@@ -2176,6 +2178,7 @@ async fn run(
                     break;
                 };
                 source_generation = next_source;
+                env.replace_stream_requests();
                 pending_playback = None;
                 // A fresh model also permits explicit retry of a cached failed result.
                 details = MetaDetails::default();

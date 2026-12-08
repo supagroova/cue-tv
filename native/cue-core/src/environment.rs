@@ -45,6 +45,7 @@ pub struct Environment {
     persistence: Option<crate::persistence::EncryptedStore>,
     canceled: CancellationToken,
     catalog_requests: Mutex<CancellationToken>,
+    stream_requests: Mutex<CancellationToken>,
     failed: AtomicBool,
     tasks: tokio_util::task::TaskTracker,
     runtime: tokio::runtime::Handle,
@@ -58,6 +59,12 @@ pub struct Environment {
 impl Environment {
     pub(crate) fn replace_catalog_requests(&self) {
         let mut token = self.catalog_requests.lock().unwrap();
+        token.cancel();
+        *token = CancellationToken::new();
+    }
+
+    pub(crate) fn replace_stream_requests(&self) {
+        let mut token = self.stream_requests.lock().unwrap();
         token.cancel();
         *token = CancellationToken::new();
     }
@@ -142,6 +149,7 @@ impl Environment {
             persistence,
             canceled: CancellationToken::new(),
             catalog_requests: Mutex::new(CancellationToken::new()),
+            stream_requests: Mutex::new(CancellationToken::new()),
             failed: AtomicBool::new(false),
             tasks: tokio_util::task::TaskTracker::new(),
             runtime: runtime.clone(),
@@ -210,14 +218,20 @@ fn context() -> Result<Arc<Environment>, EnvError> {
         .try_with(Arc::clone)
         .map_err(|_| EnvError::Other("Core context unavailable".into()))
 }
-pub(crate) fn catalog_request_cancellation() -> Result<CancellationToken, EnvError> {
+pub(crate) fn resource_request_cancellation(
+    resource: &str,
+) -> Result<Option<CancellationToken>, EnvError> {
+    let requests: fn(&Environment) -> &Mutex<CancellationToken> = match resource {
+        "catalog" => |env: &Environment| &env.catalog_requests,
+        "stream" => |env: &Environment| &env.stream_requests,
+        _ => return Ok(None),
+    };
     let env = context()?;
-    let token = env
-        .catalog_requests
+    let token = requests(&env)
         .lock()
         .map_err(|_| EnvError::Other("Core request scope unavailable".into()))?
         .clone();
-    Ok(token)
+    Ok(Some(token))
 }
 fn canceled() -> EnvError {
     EnvError::Other("Core session canceled".into())
