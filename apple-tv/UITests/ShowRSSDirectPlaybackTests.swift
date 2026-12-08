@@ -53,6 +53,7 @@ nonisolated final class ShowRSSDirectPlaybackTests: XCTestCase {
 
         let episode = app.buttons["episode-tt0000042:2:2"]
         XCTAssertTrue(episode.waitForExistence(timeout: 10))
+        XCTAssertTrue(episode.label.contains("Source found"))
         for _ in 0..<16 where !episode.hasFocus { remote.press(.down) }
         XCTAssertTrue(episode.hasFocus)
         remote.press(.select)
