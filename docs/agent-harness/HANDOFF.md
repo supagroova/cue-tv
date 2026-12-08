@@ -1241,3 +1241,23 @@ so the app resolves the exact episode from the normal metadata. Ambiguous
 items remain visible in the feed manager. Four focused simulator tests passed
 (`569c4357245b4e61a1897c34ae188977`), including synthetic personal feed parsing,
 persistence, URL secrecy and removal. A real personal feed has yet to be tested.
+
+## showRSS simulator qualification
+
+Live first-party UI check passed on tvOS 26.5 (`3a8f517d59ba4adf8634276a0d44c04f`).
+It added the public Lioness feed through Add-ons & sources, reopened
+the series from Recently released, selected the matching episode and
+verified its showRSS source. It then removed the test subscription.
+Only documentation changed during that passing run. The test did not
+start a public torrent.
+
+The owned multi-file playback journey passed on the completed app
+(`5353a18ab345470382256d8bb80d0f40`). It identified the decoded episode,
+sought forward, restored 22 seconds after relaunch and tested restarting
+from the beginning. The broader simulator unit suite passed
+(`2c9f2d82aca34502b135547ccec67b19`), as did the locked Core suite
+(`49211ba5f8f44234bfecf7f98ab8ae03`) and unsigned tvOS build
+(`8a87ef058a9d4176955b0a470b7e20b2`). The live test and playback journey
+remain opt-in. See [showRSS in Cue TV](../standalone-tvos/SHOWRSS.md).
+A real personal feed, physical hardware and the optional hosted add-on
+remain outside this qualification.

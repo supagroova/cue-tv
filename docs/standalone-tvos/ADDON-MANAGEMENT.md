@@ -7,6 +7,8 @@ Open **Add-ons & sources** on Home, or **Add sources** when a title has no strea
 - **Manifest URL** previews a supplied manifest before installation.
 - **Configure on phone** displays a QR code for add-ons advertising web configuration. Complete configuration externally, install to the same Stremio account and refresh, or paste the configured manifest URL. Required configuration blocks installation of an unconfigured manifest.
 
+- **showRSS** previews and manages public or personal RSS subscriptions. See [showRSS in Cue TV](SHOWRSS.md).
+
 A catalogue supplies titles; a stream resource supplies playback choices. Installing an add-on does not guarantee that it has a source for every title. After changing add-ons from an empty source screen, Cue TV returns to the title so sources can be selected again.
 
 ## Implementation and limits
