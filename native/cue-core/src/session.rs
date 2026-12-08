@@ -23,9 +23,30 @@ use stremio_core::{
 use tokio::sync::{mpsc, oneshot, watch};
 
 #[derive(Clone, Debug, Serialize)]
+pub struct InstalledAddon {
+    pub index: usize,
+    pub name: String,
+    pub version: String,
+    pub streams: bool,
+    pub catalogs: bool,
+    pub subtitles: bool,
+}
+fn installed_addons(ctx: &Ctx) -> Vec<InstalledAddon> {
+    use stremio_core::types::addon::ManifestResource;
+    ctx.profile.addons.iter().take(256).enumerate().map(|(index, addon)| {
+        let supports = |target: &str| addon.manifest.resources.iter().any(|resource| match resource {
+            ManifestResource::Short(name) | ManifestResource::Full { name, .. } => name == target,
+        });
+        InstalledAddon { index, name: addon.manifest.name.chars().take(64).collect(),
+            version: addon.manifest.version.to_string().chars().take(32).collect(),
+            streams: supports("stream"), catalogs: !addon.manifest.catalogs.is_empty(), subtitles: supports("subtitles") }
+    }).collect()
+}
+#[derive(Clone, Debug, Serialize)]
 pub struct AddonSnapshot {
     pub status: &'static str,
     pub installed: bool,
+    pub configuration_required: bool,
     pub id: Option<String>,
     pub name: Option<String>,
 }
@@ -62,6 +83,8 @@ pub struct Snapshot {
     pub stopped: bool,
     pub interface_language: String,
     pub addon_count: usize,
+    pub installed_addons: Vec<InstalledAddon>,
+    pub addon_sequence: u64,
     pub catalogs: Vec<crate::catalog::Choice>,
     pub catalog_total: usize,
     pub catalog_choices_offset: usize,
@@ -132,6 +155,7 @@ enum Command {
     Login(AuthRequest, oneshot::Sender<Result<(), &'static str>>),
     Language(String, oneshot::Sender<Result<(), &'static str>>),
     Addon(AddonSelected, oneshot::Sender<Result<(), &'static str>>),
+    RefreshAddons(u64, oneshot::Sender<Result<(), &'static str>>),
     Install(u64, oneshot::Sender<Result<(), &'static str>>),
     Catalog(
         usize,
@@ -244,6 +268,7 @@ impl CoreSession {
         let mut initial = snapshot(
             &ctx,
             &AddonDetails::default(),
+            0,
             &crate::catalog::Catalog::default(),
             &MetaDetails::default(),
             0,
@@ -403,6 +428,11 @@ impl CoreSession {
         self.commands
             .try_send(Command::Addon(selected, reply))
             .map_err(|_| "session_unavailable")?;
+        ack.await.map_err(|_| "session_stopped")?
+    }
+    pub async fn refresh_addons(&self, expected_revision: u64) -> Result<(), &'static str> {
+        let (reply, ack) = oneshot::channel();
+        self.commands.try_send(Command::RefreshAddons(expected_revision, reply)).map_err(|_| "session_unavailable")?;
         ack.await.map_err(|_| "session_stopped")?
     }
     pub async fn install_addon(&self, expected_revision: u64) -> Result<(), &'static str> {
@@ -728,6 +758,7 @@ impl Drop for CoreSession {
 fn snapshot(
     ctx: &Ctx,
     addon: &AddonDetails,
+    addon_sequence: u64,
     catalog: &crate::catalog::Catalog,
     details: &MetaDetails,
     video_offset: usize,
@@ -762,6 +793,8 @@ fn snapshot(
         stopped,
         interface_language: ctx.profile.settings.interface_language.clone(),
         addon_count: ctx.profile.addons.len(),
+        installed_addons: installed_addons(ctx),
+        addon_sequence,
         addon: addon
             .remote_addon
             .as_ref()
@@ -769,18 +802,21 @@ fn snapshot(
                 Loadable::Loading => AddonSnapshot {
                     status: "loading",
                     installed: false,
+                    configuration_required: false,
                     id: None,
                     name: None,
                 },
                 Loadable::Err(_) => AddonSnapshot {
                     status: "failed",
                     installed: false,
+                    configuration_required: false,
                     id: None,
                     name: None,
                 },
                 Loadable::Ready(value) => AddonSnapshot {
                     status: "ready",
                     installed: ctx.profile.addons.contains(value),
+                    configuration_required: value.manifest.behavior_hints.configuration_required,
                     id: Some(value.manifest.id.chars().take(256).collect()),
                     name: Some(value.manifest.name.chars().take(256).collect()),
                 },
@@ -876,6 +912,7 @@ async fn run(
     identity: watch::Sender<Option<String>>,
 ) {
     let mut addon = AddonDetails::default();
+    let mut addon_sequence = 0u64;
     let mut catalog = crate::catalog::Catalog::default();
     let mut catalog_generation = 0u64;
     let mut details = MetaDetails::default();
@@ -1437,6 +1474,8 @@ async fn run(
                 )
             }
             Command::Addon(selected, reply) => {
+                let Some(next) = addon_sequence.checked_add(1) else { let _ = reply.send(Err("addon_sequence_exhausted")); continue; };
+                addon_sequence = next;
                 error = None;
                 if addon.selected.as_ref() != Some(&selected)
                     || addon
@@ -1459,6 +1498,16 @@ async fn run(
                     source_generation,
                 )
             }
+            Command::RefreshAddons(expected, reply) => {
+                if expected != revision || ctx.profile.auth.is_none() || pending != 0 || playback.is_some() {
+                    let _ = reply.send(Err("addon_refresh_unavailable"));
+                    continue;
+                }
+                let Some(next) = addon_sequence.checked_add(1) else { let _ = reply.send(Err("addon_sequence_exhausted")); continue; };
+                addon_sequence = next;
+                error = None;
+                (Msg::Action(Action::Ctx(ActionCtx::PullAddonsFromAPI)), Some(reply), addon_generation, catalog_generation, details_generation, source_generation)
+            }
             Command::Install(expected_revision, reply) => {
                 if expected_revision != revision {
                     let _ = reply.send(Err("stale_preview"));
@@ -1473,6 +1522,12 @@ async fn run(
                     let _ = reply.send(Err("addon_not_ready"));
                     continue;
                 };
+                if descriptor.manifest.behavior_hints.configuration_required {
+                    let _ = reply.send(Err("addon_configuration_required"));
+                    continue;
+                }
+                let Some(next) = addon_sequence.checked_add(1) else { let _ = reply.send(Err("addon_sequence_exhausted")); continue; };
+                addon_sequence = next;
                 error = None;
                 (
                     Msg::Action(Action::Ctx(ActionCtx::InstallAddon(descriptor))),
@@ -1551,6 +1606,7 @@ async fn run(
                         snapshot(
                             &ctx,
                             &addon,
+                            addon_sequence,
                             &catalog,
                             &details,
                             video_offset,
@@ -1592,6 +1648,7 @@ async fn run(
                     snapshot(
                         &ctx,
                         &addon,
+                        addon_sequence,
                         &catalog,
                         &details,
                         video_offset,
@@ -1636,6 +1693,7 @@ async fn run(
                     snapshot(
                         &ctx,
                         &addon,
+                        addon_sequence,
                         &catalog,
                         &details,
                         video_offset,
@@ -1926,6 +1984,7 @@ async fn run(
                     snapshot(
                         &ctx,
                         &addon,
+                        addon_sequence,
                         &catalog,
                         &details,
                         video_offset,
@@ -1967,6 +2026,7 @@ async fn run(
                     snapshot(
                         &ctx,
                         &addon,
+                        addon_sequence,
                         &catalog,
                         &details,
                         video_offset,
@@ -2009,6 +2069,7 @@ async fn run(
                     snapshot(
                         &ctx,
                         &addon,
+                        addon_sequence,
                         &catalog,
                         &details,
                         video_offset,
@@ -2230,6 +2291,7 @@ async fn run(
             snapshot(
                 &ctx,
                 &addon,
+                addon_sequence,
                 &catalog,
                 &details,
                 video_offset,
@@ -2266,6 +2328,7 @@ async fn run(
         snapshot(
             &ctx,
             &addon,
+            addon_sequence,
             &catalog,
             &details,
             video_offset,

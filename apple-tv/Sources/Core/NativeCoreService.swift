@@ -7,8 +7,16 @@ nonisolated struct CoreSnapshot: Decodable, Sendable {
         enum Status: String, Decodable, Sendable { case loading, ready, failed }
         let status: Status
         let installed: Bool
+        let configurationRequired: Bool?
         let id: String?
         let name: String?
+    }
+    struct InstalledAddon: Decodable, Sendable {
+        let index: Int; let name: String; let version: String
+        let streams: Bool; let catalogs: Bool; let subtitles: Bool
+        var capabilities: String {
+            [streams ? "Streams" : nil, catalogs ? "Catalogues" : nil, subtitles ? "Subtitles" : nil].compactMap { $0 }.joined(separator: " · ")
+        }
     }
     struct CatalogChoice: Decodable, Sendable { let searchable: Bool; let index: Int; let name: String; let kind: String }
     struct CatalogItem: Decodable, Sendable { let id: String; let name: String; let kind: String }
@@ -46,6 +54,8 @@ nonisolated struct CoreSnapshot: Decodable, Sendable {
         let detailsInLibrary: Bool?
         let library: Library?
         let catalog: Catalog?
+        let installedAddons: [InstalledAddon]?
+        let addonSequence: UInt64?
         let addonCount: Int
         let addon: Addon?
         let pendingEffects: Int
@@ -151,6 +161,7 @@ nonisolated protocol CoreService: Sendable {
     func snapshot() async throws -> CoreSnapshot
     func setInterfaceLanguage(_ language: String) async throws
     func loadAddon(_ manifestURL: String) async throws
+    func refreshAddons(expectedRevision: UInt64) async throws
     func installAddon(expectedRevision: UInt64) async throws
     func selectDetailsSeason(_ season: UInt32?, expectedRevision: UInt64) async throws
     func showDetailsVideos(offset: Int, expectedRevision: UInt64) async throws
@@ -385,6 +396,10 @@ actor NativeCoreService: CoreService {
 
     func loadAddon(_ manifestURL: String) throws {
         try dispatch(["version": 1, "action": "load_addon", "url": manifestURL])
+    }
+
+    func refreshAddons(expectedRevision: UInt64) throws {
+        try dispatch(["version": 1, "action": "refresh_addons", "revision": expectedRevision])
     }
 
     func installAddon(expectedRevision: UInt64) throws {

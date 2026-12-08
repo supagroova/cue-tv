@@ -77,6 +77,7 @@ import Security
         state = try await service.snapshot()
     }
     #expect(state.model?.addon?.status == .ready)
+    #expect(state.model?.addonSequence == 1)
     #expect(state.model?.addon?.id == "org.cue.simulator")
     #expect(state.model?.addon?.name == "Simulator fixture")
     let originalCount = state.model?.addonCount

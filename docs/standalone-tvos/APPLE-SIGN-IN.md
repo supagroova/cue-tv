@@ -30,8 +30,8 @@ malformed and oversized input. Swift tests cover broker response validation, fre
 states, missing names and cancellation. The simulator UI test opens Apple sign-in,
 cancels, and verifies the guest screen returns.
 
-Real Apple authentication and browsing a real large library require the account owner's
-participation and remain pending. Do not publish real account screenshots, QR URLs,
+Real Apple authentication and basic library navigation were confirmed with the account
+owner on 2026-12-07. Large-library coverage remains pending. Do not publish real account screenshots, QR URLs,
 email addresses, library contents or credentials as test artifacts.
 
 This change covers initial sign-in. The separate expired-session **Sign in again** flow

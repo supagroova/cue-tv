@@ -11,7 +11,7 @@ struct StandaloneHome: View {
     }
     @State private var confirmSelectionReset = false
     @State private var screen = Screen.catalogs
-    @State private var manifest = ""
+    @State private var showAddons = false
     @State private var search = ""
     @State private var restart = UUID()
     @State private var signIn: AccountSignInModel
@@ -54,7 +54,6 @@ struct StandaloneHome: View {
                                 try await model.signOut()
                                 screen = .catalogs
                                 search = ""
-                                manifest = ""
                                 restart = UUID()
                             } catch { accountError = "Account cleanup could not finish. Please retry sign-out." }
                         }
@@ -131,12 +130,7 @@ struct StandaloneHome: View {
                             }
                             if state.catalogChoicesOffset > 0 { Button("Previous catalogs") { Task { await model.perform(expectedRevision: state.revision) { try await $0.showCatalogChoices(offset: max(0, state.catalogChoicesOffset - 16), expectedRevision: $1) } } } }
                             if state.catalogChoicesOffset + 16 < state.catalogTotal { Button("More catalogs") { Task { await model.perform(expectedRevision: state.revision) { try await $0.showCatalogChoices(offset: state.catalogChoicesOffset + 16, expectedRevision: $1) } } } }
-                            TextField("Add-on manifest URL", text: $manifest).autocorrectionDisabled()
-                            Button("Preview add-on") { let url = manifest; Task { await model.perform(expectedRevision: state.revision) { service, _ in try await service.loadAddon(url) } } }
-                            if let addon = state.addon {
-                                Text(addon.name ?? "Add-on")
-                                if addon.status == .ready, !addon.installed { Button("Install add-on") { Task { await model.perform(expectedRevision: state.revision) { try await $0.installAddon(expectedRevision: $1) } } } }
-                            }
+                            Button("Add-ons & sources") { showAddons = true }.accessibilityIdentifier("manage-addons")
                         case .titles:
                             if let catalog = state.catalog {
                                 ForEach(Array(catalog.items.enumerated()), id: \.element.id) { index, title in
@@ -254,7 +248,11 @@ struct StandaloneHome: View {
                                         if source.kind == .unsupported { Text("This source format is not supported yet.").font(.caption) }
                                     }
                                 }
-                                if sources.status == .ready, sources.items.isEmpty { Text("No sources found. Install a compatible Stremio add-on.") }
+                                if sources.status == .ready, sources.items.isEmpty {
+                                    Text("No sources found for this title. Add a stream add-on or refresh your account’s add-ons.")
+                                        .fixedSize(horizontal: false, vertical: true)
+                                    Button("Add sources") { showAddons = true }.accessibilityIdentifier("add-sources")
+                                }
                                 if sources.offset > 0 { Button("Previous sources") { Task { await model.perform(expectedRevision: state.revision) { try await $0.showSources(offset: max(0, sources.offset - 24), expectedRevision: $1) } } } }
                                 if sources.offset + sources.items.count < sources.total { Button("More sources") { Task { await model.perform(expectedRevision: state.revision) { try await $0.showSources(offset: sources.offset + sources.items.count, expectedRevision: $1) } } } }
                             }
@@ -299,6 +297,9 @@ struct StandaloneHome: View {
         .task(id: restart) { await model.run() }
         .task(id: scenePhase) {
             if scenePhase == .active { await model.retrySync() }
+        }
+        .fullScreenCover(isPresented: $showAddons) {
+            AddonManagerView(home: model, onClose: { showAddons = false; if screen == .sources { screen = .details } })
         }
         .fullScreenCover(item: $refreshAccount) { refresh in
             AccountReauthenticationView(model: refresh, onClose: { refreshAccount = nil })

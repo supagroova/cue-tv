@@ -26,6 +26,7 @@ nonisolated final class LiveAddonTests: XCTestCase {
             let manifest = try await waitForModel(service, stage: "manifest") {
                 $0.addon?.status == .ready && $0.pendingEffects == 0
             }
+            XCTAssertEqual(manifest.addonSequence, 1)
             XCTAssertEqual(manifest.addon?.id, "com.linvo.cinemeta")
             if manifest.addon?.installed != true {
                 try await service.installAddon(expectedRevision: manifest.revision)

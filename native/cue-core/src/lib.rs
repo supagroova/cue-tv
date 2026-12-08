@@ -48,3 +48,6 @@ mod reauth;
 
 #[cfg(test)]
 mod environment_redirect_tests;
+
+#[cfg(test)]
+mod addon_management_tests;
