@@ -81,6 +81,14 @@ fn an_empty_provider_does_not_hide_other_pending_source_results() {
     assert_eq!(empty.status, "ready");
     assert!(!empty.loading);
     assert!(empty.items.is_empty());
+    assert_eq!(empty.supported_total, 0);
+    assert!(!empty.provider_failed);
+
+    model.streams[1].content = Some(Loadable::Err(ResourceError::UnexpectedResponse("fixture failure".into())));
+    let partial = cue_core::sources::view(&model, 0).unwrap();
+    assert!(partial.provider_failed);
+    assert_eq!(partial.supported_total, 0);
+    assert!(!partial.loading);
 }
 
 #[test]
@@ -161,6 +169,8 @@ fn source_provider_labels_preserve_private_configuration_and_selection_indexes()
     model.streams = vec![page(1, &["c"])];
     let view = cue_core::sources::view_with_addons(&model, 1, &addons).unwrap();
     assert_eq!(view.total, 3);
+    assert_eq!(view.supported_total, 3);
+    assert!(!view.provider_failed);
     assert_eq!(
         view.items.iter().map(|item| item.index).collect::<Vec<_>>(),
         vec![1, 2]

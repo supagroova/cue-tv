@@ -827,12 +827,13 @@ struct StandaloneHome: View {
                                     }
                                 }
                                 let fullyChecked = sources.offset == 0 && sources.items.count == sources.total
-                                if !sources.loading, fullyChecked, releases.isEmpty,
-                                   sources.items.allSatisfy({ $0.kind == .unsupported }) {
+                                let hasNoSupportedSources = sources.supportedTotal.map { $0 == 0 }
+                                    ?? (fullyChecked && sources.items.allSatisfy { $0.kind == .unsupported })
+                                if !sources.loading, hasNoSupportedSources, releases.isEmpty {
                                     Text(state.details?.name ?? "Sources").font(.title2)
                                     if let episodeLabel { Text(episodeLabel).foregroundStyle(.secondary) }
-                                    if sources.status == .failed { Text("Sources unavailable") }
-                                    else if sources.items.isEmpty { Text("No sources found") }
+                                    if sources.status == .failed || sources.providerFailed == true { Text("Sources unavailable") }
+                                    else if sources.total == 0 { Text("No sources found") }
                                     else { Text("These sources use unsupported formats") }
                                     Button("Retry sources") {
                                         let index = state.details?.videos.firstIndex { $0.id == sources.videoId }
