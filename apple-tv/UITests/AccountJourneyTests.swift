@@ -42,7 +42,7 @@ nonisolated final class AccountJourneyTests: XCTestCase {
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: open)
         waitForExpectations(timeout: 10)
         let library = app.buttons["My library"]
-        try focus(library, direction: .down)
+        try focusNavigation(library, in: app)
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.buttons["Owned account title"].waitForExistence(timeout: 10))
         let screenshot = XCTAttachment(screenshot: app.screenshot())
@@ -94,8 +94,21 @@ nonisolated final class AccountJourneyTests: XCTestCase {
         waitForExpectations(timeout: 10)
         let browseAnyway = app.buttons["Browse anyway"]
         XCTAssertTrue(browseAnyway.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["Add a showRSS feed"].exists)
-        XCTAssertTrue(app.buttons["Set up a Stremio stream add-on"].exists)
+        let addFeed = app.buttons["Add a showRSS feed"]
+        let addAddon = app.buttons["Set up a Stremio stream add-on"]
+        XCTAssertTrue(addFeed.exists)
+        XCTAssertTrue(addFeed.hasFocus)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.secureTextFields["showrss-feed-url"].waitForExistence(timeout: 10))
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(addFeed.waitForExistence(timeout: 5))
+        XCTAssertTrue(addFeed.hasFocus)
+        try focus(addAddon, direction: .down)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.staticTexts["Community add-ons are maintained by their authors."].waitForExistence(timeout: 10))
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(addAddon.waitForExistence(timeout: 5))
+        XCTAssertTrue(addAddon.hasFocus)
         try focus(browseAnyway, direction: .down)
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.buttons["My library"].waitForExistence(timeout: 10))
@@ -104,7 +117,7 @@ nonisolated final class AccountJourneyTests: XCTestCase {
         try focus(app.buttons["Browse catalogs"], direction: .down)
         XCUIRemote.shared.press(.select)
         let catalog = app.buttons["browse-catalog-Owned-movie"]
-        try focus(catalog, direction: .right)
+        try focus(catalog, direction: .down)
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.buttons["Owned account title"].waitForExistence(timeout: 10))
         let screenshot = XCTAttachment(screenshot: app.screenshot())
@@ -203,7 +216,7 @@ nonisolated final class AccountJourneyTests: XCTestCase {
             XCUIRemote.shared.press(.select)
         }
         XCTAssertTrue(app.buttons["My library"].waitForExistence(timeout: 5))
-        try focus(app.buttons["My library"], direction: .down)
+        try focusNavigation(app.buttons["My library"], in: app)
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.buttons["Owned account title"].waitForExistence(timeout: 10))
         XCUIRemote.shared.press(.menu)
@@ -216,9 +229,16 @@ nonisolated final class AccountJourneyTests: XCTestCase {
 
     @MainActor private func openSettings(_ app: XCUIApplication) throws {
         let settings = app.buttons["Settings"]
-        for _ in 0..<12 where !settings.hasFocus { XCUIRemote.shared.press(.up) }
-        try focus(settings, direction: .right)
+        try focusNavigation(settings, in: app)
         XCUIRemote.shared.press(.select)
+    }
+
+    @MainActor private func focusNavigation(_ target: XCUIElement, in app: XCUIApplication) throws {
+        for _ in 0..<8 where !target.hasFocus { XCUIRemote.shared.press(.up) }
+        if target.hasFocus { return }
+        let home = app.buttons["Home"]
+        try focus(home, direction: .left)
+        try focus(target, direction: .right)
     }
 
     private enum NavigationFailure: Error { case missingElement, missingFocus }

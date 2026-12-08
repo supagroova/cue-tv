@@ -1353,3 +1353,7 @@ The series title action uses exact current episode evidence for Play and Resume.
 ### Episodes shortcut
 
 Selecting Episodes from the series title action row focuses the remembered episode when visible or the first card in the current filter. The controlled direct showRSS journey reached the shortcut using remote directions, selected it, verified focus on the matching card, played the episode and resumed after relaunch. Result: `Test-SittingRoomTV-2026.12.08_19-44-42-+0100.xcresult`. The harness passed 29 tests. GitHub CI and physical Apple TV verification remain pending.
+
+### Source setup and account recovery
+
+Source setup leaves password recovery available and keeps Browse anyway scoped to the current session. The owned account suite passed all four cases, including remote focus after returning from both setup choices, catalog browsing, Settings and logout, failed credential save, and unreadable account selection. The HTTP probe matched six accepted and two rejected logins and two accepted and two rejected uploads. Xcode result: Test-SittingRoomTV-2026.12.08_20-00-13-+0100.xcresult. The harness passed 29 tests. GitHub CI and physical Apple TV verification remain pending.
