@@ -1,3 +1,4 @@
+import ImageIO
 import SwiftUI
 
 struct BrowseArtwork: View {
@@ -6,18 +7,12 @@ struct BrowseArtwork: View {
     let height: CGFloat
     let symbol: String
 
-    private var imageURL: URL? {
-        guard let url, url.absoluteString.utf8.count <= 2048,
-              url.scheme?.lowercased() == "https", url.host() != nil,
-              url.user() == nil, url.password() == nil, url.query() == nil,
-              url.fragment() == nil else { return nil }
-        return url
-    }
+    @State private var artwork: CGImage?
 
     var body: some View {
-        AsyncImage(url: imageURL) { phase in
-            if let image = phase.image {
-                image.resizable().scaledToFill()
+        Group {
+            if let artwork {
+                Image(decorative: artwork, scale: 1).resizable().scaledToFill()
             } else {
                 RoundedRectangle(cornerRadius: 16)
                     .fill(.indigo.gradient)
@@ -28,6 +23,12 @@ struct BrowseArtwork: View {
         .clipped()
         .clipShape(.rect(cornerRadius: 16))
         .accessibilityHidden(true)
+        .task(id: url) {
+            artwork = nil
+            guard let url else { return }
+            let image = await BrowseArtworkLoader.shared.image(for: url)
+            if !Task.isCancelled { artwork = image }
+        }
     }
 }
 
@@ -72,5 +73,102 @@ struct EpisodeCard: View {
         .frame(width: 320, alignment: .leading)
         .padding(12)
         .accessibilityElement(children: .combine)
+    }
+}
+
+
+private actor BrowseArtworkLoader {
+    static let shared = BrowseArtworkLoader()
+    private static let byteLimit = 4 * 1024 * 1024
+    private let cache = NSCache<NSURL, Artwork>()
+    private let session: URLSession
+    private var active = 0
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    init() {
+        let config = URLSessionConfiguration.ephemeral
+        config.urlCache = nil
+        config.httpCookieStorage = nil
+        config.timeoutIntervalForResource = 15
+        session = URLSession(configuration: config)
+        cache.countLimit = 48
+        cache.totalCostLimit = 32 * 1024 * 1024
+    }
+
+    func image(for url: URL) async -> CGImage? {
+        guard Self.allows(url), !Task.isCancelled else { return nil }
+        if let hit = cache.object(forKey: url as NSURL) { return hit.image }
+        if active == 4 {
+            await withCheckedContinuation { waiting.append($0) }
+        } else {
+            active += 1
+        }
+        defer {
+            if waiting.isEmpty {
+                active -= 1
+            } else {
+                waiting.removeFirst().resume()
+            }
+        }
+        guard !Task.isCancelled else { return nil }
+        if let hit = cache.object(forKey: url as NSURL) { return hit.image }
+        guard let image = try? await download(url), !Task.isCancelled else { return nil }
+        cache.setObject(Artwork(image), forKey: url as NSURL, cost: image.bytesPerRow * image.height)
+        return image
+    }
+
+    private func download(_ url: URL) async throws -> CGImage? {
+        let (bytes, response) = try await session.bytes(from: url, delegate: ArtworkRedirects())
+        defer { bytes.task.cancel() }
+        guard let response = response as? HTTPURLResponse,
+              response.statusCode == 200,
+              response.expectedContentLength <= Self.byteLimit,
+              response.mimeType?.hasPrefix("image/") == true else { return nil }
+        var data = Data()
+        for try await byte in bytes {
+            guard data.count < Self.byteLimit else { return nil }
+            data.append(byte)
+        }
+        try Task.checkCancellation()
+        guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight] as? Int,
+              (1...8192).contains(width), (1...8192).contains(height),
+              width * height <= 24_000_000 else { return nil }
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: 1280
+        ] as CFDictionary)
+    }
+
+    nonisolated static func allows(_ url: URL) -> Bool {
+        url.absoluteString.utf8.count <= 2048 &&
+            url.scheme?.lowercased() == "https" && url.host() != nil &&
+            url.user() == nil && url.password() == nil && url.query() == nil &&
+            url.fragment() == nil
+    }
+
+    private final class Artwork {
+        let image: CGImage
+        init(_ image: CGImage) { self.image = image }
+    }
+}
+
+nonisolated private final class ArtworkRedirects: NSObject, URLSessionTaskDelegate {
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) {
+        guard let url = request.url, BrowseArtworkLoader.allows(url) else {
+            completionHandler(nil)
+            return
+        }
+        completionHandler(request)
     }
 }
