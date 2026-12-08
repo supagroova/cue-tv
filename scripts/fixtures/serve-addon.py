@@ -27,7 +27,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = unquote(urlsplit(self.path).path)
         with Handler.request_lock:
-            if path.startswith(("/stream/", "/recovery/stream/")):
+            if path.startswith(("/stream/", "/recovery/stream/", "/available/stream/")):
                 Handler.request_counts["stream"] += 1
             if path == "/announce":
                 Handler.request_counts["announce"] += 1
@@ -73,6 +73,19 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/recovery/stream/series/tt0000042:1:1.json":
             body = {"streams": [{
                 "name": "Owned recovered episode", "infoHash": INFO_HASH, "fileIdx": 0,
+                "sources": [f"tracker:http://127.0.0.1:{self.server.server_port}/announce"],
+            }]}
+        elif path == "/available/manifest.json":
+            body = {
+                "id": "org.cue.available", "version": "1.0.0", "name": "Owned available provider",
+                "description": "Owned alternative to a provider that fails",
+                "types": ["movie"],
+                "resources": [{"name": "stream", "types": ["movie"], "idPrefixes": ["cue-owned-failed-film"]}],
+                "catalogs": [],
+            }
+        elif path == "/available/stream/movie/cue-owned-failed-film.json":
+            body = {"streams": [{
+                "name": "Playable source from the available provider", "infoHash": INFO_HASH, "fileIdx": 0,
                 "sources": [f"tracker:http://127.0.0.1:{self.server.server_port}/announce"],
             }]}
         elif path == "/manifest.json":

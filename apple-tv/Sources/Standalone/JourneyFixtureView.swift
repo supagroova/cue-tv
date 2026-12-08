@@ -71,29 +71,34 @@ struct JourneyFixtureView: View {
                 }
                 owner = service
                 try await service.start()
-                try await service.loadAddon(fixtureURL + "/manifest.json")
-                var installed = false
-                for _ in 0..<100 {
-                    try Task.checkCancellation()
-                    let state = try await service.snapshot()
-                    if let state = state.model, state.addon?.status == .ready {
-                        if state.addon?.installed == true {
-                            model = StandaloneModel(service: service)
-                            return
-                        }
-                        if !installed {
-                            try await service.installAddon(expectedRevision: state.revision)
-                            installed = true
-                        }
-                    }
-                    try await Task.sleep(for: .milliseconds(100))
+                try await installFixtureAddon(service, address: fixtureURL + "/manifest.json", id: "org.cue.journey")
+                if environment["CUE_JOURNEY_PARTIAL_PROVIDER"] == "1" {
+                    try await installFixtureAddon(service, address: fixtureURL + "/available/manifest.json", id: "org.cue.available")
                 }
-                throw NativeCoreService.Failure.requestTimeout
+                model = StandaloneModel(service: service)
             } catch {
                 try? await owner?.stop()
                 failed = true
             }
         }
     }
+    private func installFixtureAddon(_ service: NativeCoreService, address: String, id: String) async throws {
+        try await service.loadAddon(address)
+        var installRequested = false
+        for _ in 0..<100 {
+            try Task.checkCancellation()
+            let snapshot = try await service.snapshot()
+            if let state = snapshot.model, state.addon?.id == id, state.addon?.status == .ready {
+                if state.addon?.installed == true { return }
+                if !installRequested {
+                    try await service.installAddon(expectedRevision: state.revision)
+                    installRequested = true
+                }
+            }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        throw NativeCoreService.Failure.requestTimeout
+    }
+
 }
 #endif

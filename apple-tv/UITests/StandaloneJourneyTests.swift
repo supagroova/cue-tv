@@ -33,13 +33,19 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
         try movieJourney(library: false, outcome: ("Later source film", nil))
     }
 
+    @MainActor func testPlayableProviderSurvivesAnotherProviderFailure() throws {
+        try movieJourney(library: false, partialProvider: true)
+    }
+
     @MainActor private func movieJourney(library: Bool, browseLibrary: Bool = false, watched: Bool = false,
-                                         multiple: Bool = false, outcome: (title: String, message: String?)? = nil) throws {
+                                         multiple: Bool = false, outcome: (title: String, message: String?)? = nil,
+                                         partialProvider: Bool = false) throws {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment["CUE_JOURNEY_FIXTURE"] = "1"
         if multiple { app.launchEnvironment["CUE_JOURNEY_FIXTURE_PORT"] = "42529" }
-        if outcome != nil { app.launchEnvironment["CUE_JOURNEY_FIXTURE_PORT"] = "42531" }
+        if outcome != nil || partialProvider { app.launchEnvironment["CUE_JOURNEY_FIXTURE_PORT"] = "42531" }
+        if partialProvider { app.launchEnvironment["CUE_JOURNEY_PARTIAL_PROVIDER"] = "1" }
         app.launch()
         openCatalogBrowser(app)
         let catalog = app.buttons["browse-catalog-Owned films-movie"]
@@ -48,7 +54,7 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
         for _ in 0..<8 where !catalog.hasFocus { XCUIRemote.shared.press(.up) }
         XCTAssertTrue(catalog.hasFocus)
         XCUIRemote.shared.press(.select)
-        let title = app.buttons[outcome?.title ?? "Owned film"]
+        let title = app.buttons[partialProvider ? "Unavailable film" : outcome?.title ?? "Owned film"]
         XCTAssertTrue(title.waitForExistence(timeout: 5))
         let first = app.buttons["Owned film"]
         for _ in 0..<8 where !title.hasFocus && !first.hasFocus { XCUIRemote.shared.press(.down) }
@@ -156,7 +162,7 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
             XCTAssertFalse(app.buttons["source-show-controls"].exists)
             return
         }
-        XCTAssertTrue(app.buttons["source-show-controls"].waitForExistence(timeout: 25))
+        XCTAssertTrue(app.buttons["source-show-controls"].waitForExistence(timeout: 25), app.debugDescription)
         XCUIRemote.shared.press(.up)
         let clock = app.staticTexts["source-playback-time"]
         XCTAssertTrue(clock.waitForExistence(timeout: 5))
