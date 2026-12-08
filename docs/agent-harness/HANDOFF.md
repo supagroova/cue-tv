@@ -1267,3 +1267,9 @@ remain outside this qualification.
 The player opens with its controls hidden. Select or a direction reveals the transport. Menu dismisses panels, then the transport, then closes playback. Audio, captions and diagnostics open on demand.
 
 The tvOS 26.5 simulator passed the owned showRSS playback and resume journey via `scripts/fixtures/check-journey.sh` with `StandaloneJourneyTests/testShowRSSReleasePlaysAndResumes`. The test verified the decoded frame near the left edge, transport visibility, forward seek, diagnostics and resumed playback after relaunch. `make check` passed 29 harness tests. Physical Apple TV playback remains pending.
+
+## Direct showRSS episode playback
+
+On the Recently released screen, Select resolves the numbered episode in Core and plays the matching feed release. Hold Select for Choose Source or All Episodes. The file picker stays available for ambiguous releases.
+
+On tvOS 26.5, `ShowRSSDirectPlaybackTests` passed the owned multi-file torrent journey with one press, decoded-frame identification and remote focus restoration. All five `ShowRSSFeedTests` passed, including wrong episode, sample, and ambiguous file cases. Physical verification remains pending.

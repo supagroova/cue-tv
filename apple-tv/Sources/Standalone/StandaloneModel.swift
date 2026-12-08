@@ -243,6 +243,77 @@ final class StandaloneModel {
             return try await native.prepareFeedTorrent(release, metaID: metaID, videoID: videoID, expectedRevision: revision)
         }
     }
+    func selectFeedEpisode(_ entry: ShowRSSSubscriptions.Recent, revision: UInt64) async -> String? {
+        guard let service = service as? NativeCoreService, let episode = entry.release.episode,
+              snapshot?.model?.revision == revision else { return nil }
+        let token = generation
+        let deadline = ContinuousClock.now + .seconds(15)
+        let metaID = entry.series.imdb
+        error = nil
+
+        func waitForState(_ matches: (CoreSnapshot.Model) -> Bool) async throws -> (snapshot: CoreSnapshot, model: CoreSnapshot.Model) {
+            while ContinuousClock.now < deadline {
+                let next = try await service.snapshot()
+                guard generation == token, !Task.isCancelled else { throw CancellationError() }
+                if let state = next.model, matches(state) { return (next, state) }
+                try await Task.sleep(for: .milliseconds(50))
+            }
+            throw NativeCoreService.Failure.requestTimeout
+        }
+
+        do {
+            try await service.loadFeedSeries(metaID, expectedRevision: revision)
+            var state = try await waitForState {
+                $0.revision != revision && $0.details?.id == metaID && $0.details?.status != .loading
+            }.model
+            guard let details = state.details, details.kind == "series", details.status == .ready,
+                  let season = UInt32(exactly: episode.season), details.seasons.contains(season) else {
+                throw NativeCoreService.Failure.invalidRequest
+            }
+            try await service.selectDetailsSeason(season, expectedRevision: state.revision)
+            state = try await waitForState {
+                $0.details?.id == metaID && $0.details?.selectedSeason == season && $0.details?.videoOffset == 0
+            }.model
+            var match: (id: String, offset: Int, index: Int)?
+            while let page = state.details, page.id == metaID, page.selectedSeason == season,
+                  page.status == .ready {
+                for (index, video) in page.videos.enumerated()
+                    where video.season == season && video.episode == UInt32(exactly: episode.number) {
+                    guard match == nil else { throw NativeCoreService.Failure.invalidRequest }
+                    match = (video.id, page.videoOffset, index)
+                }
+                let nextOffset = page.videoOffset + page.videos.count
+                if nextOffset >= page.videoTotal { break }
+                guard !page.videos.isEmpty else { throw NativeCoreService.Failure.invalidRequest }
+                try await service.showDetailsVideos(offset: nextOffset, expectedRevision: state.revision)
+                state = try await waitForState {
+                    $0.details?.id == metaID && $0.details?.selectedSeason == season && $0.details?.videoOffset == nextOffset
+                }.model
+            }
+            guard let match else { throw NativeCoreService.Failure.invalidRequest }
+            if state.details?.videoOffset != match.offset {
+                try await service.showDetailsVideos(offset: match.offset, expectedRevision: state.revision)
+                state = try await waitForState {
+                    $0.details?.id == metaID && $0.details?.selectedSeason == season && $0.details?.videoOffset == match.offset
+                }.model
+            }
+            guard let page = state.details, page.id == metaID, page.selectedSeason == season,
+                  page.videoOffset == match.offset, page.videos.indices.contains(match.index),
+                  page.videos[match.index].id == match.id else { throw NativeCoreService.Failure.invalidRequest }
+            try await service.loadSources(videoIndex: match.index, expectedRevision: state.revision)
+            let selected = try await waitForState {
+                $0.details?.id == metaID && $0.sources?.videoId == match.id
+            }
+            snapshot = selected.snapshot
+            return match.id
+        } catch {
+            if generation == token, !Task.isCancelled {
+                self.error = "Cue TV couldn’t match this release to an episode. Open All Episodes to choose it manually."
+            }
+            return nil
+        }
+    }
+
     func subtitleDiscovery(for request: CorePlaybackRequest) -> @MainActor () async throws -> CoreSubtitleDiscovery {
         let owner = service
         let token = generation

@@ -12,7 +12,7 @@ INFO_HASH = "66848a1f4b3f287a33b10509f20da4a086a7910d"
 MANIFEST = {
     "id": "org.cue.journey", "version": "1.0.0", "name": "Cue journey fixture",
     "description": "Owned simulator navigation fixture", "types": ["series", "movie"],
-    "resources": ["catalog", {"name": "meta", "types": ["series", "movie"], "idPrefixes": ["cue-owned-"]},
+    "resources": ["catalog", {"name": "meta", "types": ["series", "movie"], "idPrefixes": ["cue-owned-", "tt0000042"]},
                   {"name": "stream", "types": ["series", "movie"], "idPrefixes": ["cue-owned-"]},
                   {"name": "subtitles", "types": ["series"], "idPrefixes": ["cue-owned-"]}],
     "catalogs": [{"id": "owned", "type": "series", "name": "Owned series", "extra": [{"name": "search"}]},
@@ -76,7 +76,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/stream/movie/cue-owned-film.json":
             body = {"streams": [{"name": "Owned film peer fixture", "infoHash": INFO_HASH,
                                  "fileIdx": 0, "sources": ["tracker:http://127.0.0.1:42427/announce"]}]}
-        elif path.startswith("/meta/series/cue-owned-") and path.endswith(".json"):
+        elif path == "/meta/series/tt0000042.json" or (path.startswith("/meta/series/cue-owned-") and path.endswith(".json")):
             identity = path.rsplit("/", 1)[1][:-5]
             body = {"meta": {"id": identity, "type": "series", "name": f"Owned series {identity[-1]}",
                 "description": "Synthetic project media", "videos": [
