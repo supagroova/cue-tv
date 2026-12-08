@@ -71,6 +71,44 @@ nonisolated final class ShowRSSDirectPlaybackTests: XCTestCase {
         XCTAssertFalse(app.buttons["source-show-controls"].exists)
     }
 
+    @MainActor func testSourceFilterStaysSelectedInAnUnmatchedSeason() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let remote = XCUIRemote.shared
+        app.launchEnvironment["CUE_JOURNEY_FIXTURE"] = "1"
+        app.launchEnvironment["CUE_JOURNEY_SHOWRSS"] = "1"
+        app.launchEnvironment["CUE_JOURNEY_DIRECT_EPISODE"] = "1"
+        app.launch()
+        defer { app.terminate() }
+
+        let show = app.buttons["showrss-show-tt0000042"]
+        XCTAssertTrue(show.waitForExistence(timeout: 10))
+        for _ in 0..<8 where !show.hasFocus { remote.press(.down) }
+        XCTAssertTrue(show.hasFocus)
+        remote.press(.select)
+
+        let filter = app.buttons["episode-source-filter"]
+        XCTAssertTrue(filter.waitForExistence(timeout: 10))
+        XCTAssertEqual(filter.label, "All episodes")
+        let first = app.buttons["Season 1"]
+        let second = app.buttons["Season 2"]
+        for _ in 0..<10 where !first.hasFocus && !second.hasFocus { remote.press(.down) }
+        for _ in 0..<10 where !first.hasFocus && !second.hasFocus { remote.press(.up) }
+        if second.hasFocus { remote.press(.left) }
+        XCTAssertTrue(first.hasFocus, app.debugDescription)
+        remote.press(.select)
+
+        let empty = app.staticTexts["No matched episodes here. Try another season or show all episodes."]
+        XCTAssertTrue(empty.waitForExistence(timeout: 10))
+        XCTAssertEqual(filter.label, "All episodes")
+        XCTAssertTrue(filter.hasFocus)
+        let unmatched = app.buttons["episode-tt0000042:1:1"]
+        XCTAssertFalse(unmatched.exists)
+        remote.press(.select)
+        XCTAssertTrue(unmatched.waitForExistence(timeout: 10))
+        XCTAssertEqual(filter.label, "Episodes with sources")
+    }
+
     @MainActor func testSingleSelectionPlaysMatchedFile() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
