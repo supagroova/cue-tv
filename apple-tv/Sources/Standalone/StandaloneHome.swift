@@ -70,6 +70,7 @@ struct StandaloneHome: View {
     @State private var preparingAccount = false
     @State private var accountError: String?
     @State private var selectedSource: SelectedSource?
+    @State private var returningToEpisode: String?
     @State private var detailsOrigin = Screen.titles
     @State private var titlesOrigin = Screen.catalogs
     @State private var sourcesOrigin = Screen.details
@@ -312,7 +313,9 @@ struct StandaloneHome: View {
             if !resumable.isEmpty {
                 episodeShelf("Continue Watching") {
                     ForEach(resumable, id: \.entry.id) { item in
-                        episodeCard(item.entry, revision: state.revision, resume: item.progress)
+                        episodeCard(item.entry, revision: state.revision, resume: item.progress,
+                                    thumbnail: state.details?.id == item.progress.metaId
+                                        ? state.details?.videos.first { $0.id == item.progress.videoId }?.thumbnail : nil)
                     }
                 }
             }
@@ -371,22 +374,33 @@ struct StandaloneHome: View {
     }
 
     private func episodeCard(_ entry: ShowRSSSubscriptions.Recent, revision: UInt64,
-                             resume: CoreSnapshot.SeriesResume? = nil) -> some View {
+                             resume: CoreSnapshot.SeriesResume? = nil, thumbnail: URL? = nil) -> some View {
         let row: Row = resume == nil ? .recent(entry.id) : .continuing(entry.id)
         return Button {
             startEpisode(entry, revision: revision, chooseSource: false, resume: resume)
         } label: {
             VStack(alignment: .leading, spacing: 10) {
-                BrowseArtwork(url: entry.series.poster, width: 290, height: 163, symbol: "play.fill")
-                Text(entry.series.name).font(.headline).lineLimit(2)
-                if let episode = entry.release.episode {
-                    Text("Season \(episode.season) · Episode \(episode.number)").font(.caption)
+                ResumeArtwork(thumbnail: thumbnail, poster: entry.series.poster)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(entry.series.name).font(.headline).lineLimit(2)
+                    if let episode = entry.release.episode {
+                        Text("Season \(episode.season) · Episode \(episode.number)").font(.caption)
+                    }
+                    if let resume, resume.duration > 0 {
+                        if resume.duration > resume.time {
+                            // Core playback positions and durations are in milliseconds.
+                            let minutes = (resume.duration - resume.time - 1) / 60_000 + 1
+                            Text("\(minutes) min left").font(.caption2).foregroundStyle(.secondary)
+                        }
+                        ProgressView(value: Double(min(resume.time, resume.duration)), total: Double(resume.duration))
+                            .accessibilityLabel("Watch progress")
+                    }
                 }
-                if let resume {
-                    ProgressView(value: Double(resume.time), total: Double(resume.duration)).accessibilityLabel("Watched")
-                }
+                .padding(.horizontal, 12)
+                .padding(.bottom, 12)
             }.frame(width: 290, alignment: .leading)
         }
+        .buttonStyle(.card)
         .accessibilityIdentifier("showrss-\(resume == nil ? "episode" : "resume")-\(entry.id)")
         .focused($focusedRow, equals: row)
         .prefersDefaultFocus(rememberedRows[.catalogs] == row, in: contentFocus)
@@ -603,6 +617,7 @@ struct StandaloneHome: View {
 
     private func selectVideo(_ video: CoreSnapshot.Video, in details: CoreSnapshot.Details,
                              index: Int, revision: UInt64, autoplay: Bool = true) {
+        returningToEpisode = nil
         rememberedRows[.details] = .video(video.id)
         if autoplay, let season = video.season, let episode = video.episode,
            let entry = showRSS.feedEpisodes.first(where: { $0.id == "\(details.id):\(season):\(episode)" }) {
@@ -659,6 +674,7 @@ struct StandaloneHome: View {
                 if let error = state.error, state.sync == nil || !error.hasPrefix("account_sync_") {
                     Text("The request could not be completed. Please retry.").foregroundStyle(.orange)
                 }
+                ScrollViewReader { scroll in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
                         switch screen {
@@ -868,6 +884,7 @@ struct StandaloneHome: View {
                                                 }
                                             }
                                         }
+                                        .id("detail-episodes")
                                     }
                                     if details.kind == "movie", details.status == .ready, details.videoTotal == 0 {
                                         Button("Choose source") {
@@ -975,6 +992,14 @@ struct StandaloneHome: View {
                     }
                     .padding(.horizontal, 48)
                     .padding(.vertical, 28)
+                }
+                .task(id: returningToEpisode) {
+                    guard let id = returningToEpisode, screen == .details else { return }
+                    scroll.scrollTo("detail-episodes", anchor: .bottom)
+                    await Task.yield()
+                    guard !Task.isCancelled, screen == .details else { return }
+                    focusedRow = .video(id)
+                }
                 }.focusScope(contentFocus)
                 if screen != .catalogs { Button("Back", action: goBack) }
             } else if model.error != nil {
@@ -1096,6 +1121,10 @@ struct StandaloneHome: View {
             if returnToDetailsAfterPlayback, screen == .sources { goBack() }
             returnToDetailsAfterPlayback = false
             let destination = screen
+            if destination == .details, case let .video(id) = rememberedRows[.details] {
+                returningToEpisode = id
+                return
+            }
             Task {
                 await Task.yield()
                 guard screen == destination, let row = rememberedRows[destination] else { return }

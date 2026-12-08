@@ -53,6 +53,25 @@ struct ShowCover: View {
     }
 }
 
+struct ResumeArtwork: View {
+    let thumbnail: URL?
+    let poster: URL?
+
+    var body: some View {
+        if let thumbnail {
+            BrowseArtwork(url: thumbnail, width: 290, height: 163, symbol: "play.fill")
+        } else {
+            RoundedRectangle(cornerRadius: 16)
+                .fill(.indigo.opacity(0.35).gradient)
+                .frame(width: 290, height: 163)
+                .overlay {
+                    BrowseArtwork(url: poster, width: 96, height: 140, symbol: "play.fill")
+                }
+                .accessibilityHidden(true)
+        }
+    }
+}
+
 struct EpisodeCard: View {
     let video: CoreSnapshot.Video
     let title: String

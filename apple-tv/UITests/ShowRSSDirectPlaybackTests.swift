@@ -181,6 +181,11 @@ nonisolated final class ShowRSSDirectPlaybackTests: XCTestCase {
         XCTAssertTrue(resume.waitForExistence(timeout: 20), app.debugDescription)
         for _ in 0..<8 where !resume.hasFocus { remote.press(.down) }
         XCTAssertTrue(resume.hasFocus)
+        XCTAssertTrue(resume.label.contains("1 min left"))
+        let home = XCTAttachment(screenshot: app.screenshot())
+        home.name = "Continue Watching with episode progress"
+        home.lifetime = .keepAlways
+        add(home)
         remote.press(.select)
         XCTAssertTrue(app.buttons["source-show-controls"].waitForExistence(timeout: 25))
         remote.press(.up)

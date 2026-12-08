@@ -1369,3 +1369,7 @@ The three existing owned search journeys passed for empty results, retry after a
 ### Saved feed match beyond the first episode page
 
 A known saved feed keeps the source filter available even when the initial Core page has no exact episode match. The owned simulator verified an empty first page, directional access to More episodes, the exact match on episode 26, and Previous episodes. The adjacent unmatched episode stayed hidden. Xcode result: Test-SittingRoomTV-2026.12.08_20-15-27-+0100.xcresult. The harness passed 29 tests. GitHub CI and physical Apple TV verification remain pending.
+
+### Continue Watching artwork and return from playback
+
+The wide resume card uses an available episode thumbnail or a portrait inset, and converts Core milliseconds to minutes remaining. The simulator captured the focused fallback card with the expected episode caption, one minute remaining, and a visible progress bar. The showRSS playback and relaunch journey passed, including returning to the same episode after the player dismisses. Xcode result: Test-SittingRoomTV-2026.12.08_20-24-27-+0100.xcresult. The capture is retained as Continue Watching with episode progress in the test result. The harness passed 29 tests. GitHub CI and physical Apple TV verification remain pending.
