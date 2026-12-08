@@ -1261,3 +1261,9 @@ from the beginning. The broader simulator unit suite passed
 remain opt-in. See [showRSS in Cue TV](../standalone-tvos/SHOWRSS.md).
 A real personal feed, physical hardware and the optional hosted add-on
 remain outside this qualification.
+
+## Full-screen playback
+
+The player opens with its controls hidden. Select or a direction reveals the transport. Menu dismisses panels, then the transport, then closes playback. Audio, captions and diagnostics open on demand.
+
+The tvOS 26.5 simulator passed the owned showRSS playback and resume journey via `scripts/fixtures/check-journey.sh` with `StandaloneJourneyTests/testShowRSSReleasePlaysAndResumes`. The test verified the decoded frame near the left edge, transport visibility, forward seek, diagnostics and resumed playback after relaunch. `make check` passed 29 harness tests. Physical Apple TV playback remains pending.

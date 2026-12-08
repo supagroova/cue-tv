@@ -33,113 +33,42 @@ struct SourcePlaybackView: View {
     @FocusState private var closeFocused: Bool
     @FocusState private var focusedFile: Int?
 
+    private struct VideoFocusStyle: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View { configuration.label }
+    }
+
+    private enum Overlay: Equatable { case hidden, transport, settings, diagnostics }
+    private enum PlayerFocus: Hashable { case video, transport, settings, diagnostics }
+    @State private var overlay = Overlay.hidden
+    @FocusState private var playerFocus: PlayerFocus?
+
+    private var canShowPlayer: Bool {
+        if case .failed = model.coordinator.state { return false }
+        return true
+    }
+
     var body: some View {
-        VStack(spacing: 24) {
-            if let accountingError {
-                Text(accountingError).accessibilityIdentifier("source-accounting-error")
-                Button("Retry saving and close") { stopAndClose() }
-            } else if resumePending {
-                Text("Continue watching?").font(.title)
-                Button("Resume from \((accounting?.initialProgress?.time ?? 0) / 1000)s") {
-                    Task { await beginPlayback(from: Int(min(accounting?.initialProgress?.time ?? 0, UInt64(Int32.max)))) }
-                }.accessibilityIdentifier("source-resume")
-                Button("Start from beginning") { Task { await beginPlayback(from: 0) } }
-                    .accessibilityIdentifier("source-restart")
-            } else if case .failed(let failure) = model.coordinator.state {
-                Text(failure.message).accessibilityIdentifier("source-playback-error")
-                Button("Retry source") {
-                    let position = milliseconds
-                    reset()
-                    Task {
-                        guard await subtitles.stop() else { return }
-                        subtitles = PlaybackSubtitlesModel()
-                        await beginPlayback(from: position)
-                    }
-                }
-            } else if let url = model.playbackURL {
-                GeometryReader { geometry in
-                VLCPlaybackSurface(controller: controller, url: url, audioIndex: audio, subtitleIndex: subtitle,
-                    paused: paused, seekRequest: seekRequest, seekMilliseconds: seekTarget, externalSubtitleURL: subtitles.url, externalSubtitleID: subtitles.selectionID) { [token = model.generation] snapshot in
-                    guard let token, token == model.generation, !closing else { return }
-                    if let accounting {
-                        accounting.activateDecoder(token)
-                        let state: PlaybackAccountingOwner.State = snapshot.state == .playing ? .playing : snapshot.state == .paused ? .paused : .other
-                        guard accounting.sample(time: snapshot.milliseconds, duration: snapshot.durationMilliseconds,
-                                                state: state, decoder: token, reposition: snapshot.reposition) else {
-                            accountingFailed(); return
-                        }
-                    }
-                    if let rejected = snapshot.failedSubtitleSelection { subtitles.decoderFailed(selectionID: rejected) }
-                    bufferingProgress = snapshot.bufferingProgress
-                    milliseconds = snapshot.milliseconds
-                    durationMilliseconds = snapshot.durationMilliseconds
-                    audioCount = snapshot.audioTracks; subtitleCount = snapshot.subtitleTracks
-                    if snapshot.state == .error { controller.stop(); model.coordinator.receive(.failed(.decoder), generation: token) }
-                    else if snapshot.state == .stopped, hasPlayed { stopAndClose() }
-                    else if snapshot.state == .paused { model.coordinator.receive(.paused, generation: token) }
-                    else if snapshot.state == .playing, snapshot.milliseconds > 0 {
-                        if model.coordinator.state == .seeking, abs(snapshot.milliseconds - seekTarget) > 1000 { return }
-                        hasPlayed = true
-                        model.coordinator.receive(.playing, generation: token)
-                        model.coordinator.reportProgress(milliseconds: snapshot.milliseconds, generation: token)
-                    }
-                }.id(url).frame(width: geometry.size.width, height: geometry.size.height).clipped()
-                }.frame(maxHeight: .infinity)
-                Text("\(milliseconds / 1000)s").monospacedDigit().accessibilityIdentifier("source-playback-time")
-                    .accessibilityValue(durationMilliseconds > 0 ? "Duration: \(durationMilliseconds / 1000) seconds" : "Duration unknown")
-                HStack {
-                    Button(paused ? "Resume" : "Pause") { paused.toggle() }
-                    Button("Back 10 seconds") { seek(to: max(0, milliseconds - 10000)) }
-                    Button("Forward 10 seconds") { seek(to: min(Int(Int32.max), milliseconds + 10000)) }
-                    if audioCount > 1 { Button("Next audio track") { audio = (audio + 1) % audioCount } }
-                    if subtitleCount > 0 { Button(subtitle == -1 && subtitles.url == nil ? "Enable subtitles" : "Next subtitle / Off") { subtitles.disable(); subtitle = subtitle + 1 >= subtitleCount ? -1 : subtitle + 1 } }
-                }
-            } else if model.coordinator.state == .choosingFile, let files = model.files {
-                Text("Choose a video file").font(.title)
-                ScrollView {
-                    VStack {
-                        ForEach(files.files ?? [], id: \.index) { file in
-                            Button { Task { await model.select(fileIndex: file.index) } } label: {
-                                Text(file.path).lineLimit(2)
-                            }.disabled(file.padding || file.bytes == 0).focused($focusedFile, equals: file.index)
-                        }
-                        HStack {
-                            if let offset = files.offset, offset > 0 { Button("Previous files") { Task { await model.showFiles(offset: max(0, offset - 24)) } } }
-                            if let offset = files.offset, let total = files.total, offset + 24 < total { Button("More files") { Task { await model.showFiles(offset: offset + 24) } } }
-                        }
-                    }
-                }.focusSection()
-            } else { ProgressView("Preparing video…") }
-            if let diagnostic = model.diagnostics {
-                VStack(spacing: 4) {
-                    Text("Engine: \(diagnostic.engineState.rawValue) · Peers: \(diagnostic.livePeers.map(String.init) ?? "Unknown") · Download: \(diagnostic.downloadBytesPerSecond.map { "\($0 / 1024) KiB/s" } ?? "Unknown")")
-                    Text("Verified: \(diagnostic.verifiedBytes / 1024) / \(diagnostic.totalBytes / 1024) KiB · Cache allocated: \(diagnostic.cacheAllocatedBytes.map { "\($0 / 1024) KiB" } ?? "Unknown")")
-                    Text("Decoder buffer readiness: \(bufferingProgress.map { "\(Int($0 * 100))%" } ?? "Unknown")")
-                }.font(.caption).monospacedDigit().accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("source-diagnostics")
+        Group {
+            if let url = model.playbackURL, accountingError == nil, !resumePending,
+               canShowPlayer {
+                player(url)
+            } else {
+                statusPanel
             }
-            if !subtitleChoices.isEmpty, model.playbackURL != nil {
-                ScrollView(.horizontal) {
-                    HStack {
-                        Button("Subtitles off") { subtitles.disable(); subtitle = -1 }
-                        ForEach(Array(subtitleChoices.enumerated()), id: \.offset) { _, track in
-                            Button(track.label ?? track.language) { Task { await subtitles.choose(track) } }
-                        }
-                    }.padding(.vertical, 20).padding(.horizontal, 32)
-                }.frame(height: 130).focusSection()
-            }
-            if let error = subtitles.discoveryError { Text(error).foregroundStyle(.orange) }
-            if subtitles.loading { Text("Loading subtitles…") }
-            if let error = subtitles.error { Text(error).foregroundStyle(.orange) }
-            HStack {
-                Spacer()
-                Button("Close") { stopAndClose() }.focused($closeFocused)
-                Spacer()
-            }.focusSection()
         }
-        .padding(40)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.black)
+        .background(Color.black.ignoresSafeArea())
+        .onExitCommand {
+            switch overlay {
+            case .settings, .diagnostics: showTransport()
+            case .transport: hideControls()
+            case .hidden: stopAndClose()
+            }
+        }
+        .onPlayPauseCommand {
+            guard model.playbackURL != nil, accountingError == nil else { return }
+            paused.toggle()
+            showTransport()
+        }
         .task {
             model.stopDecoder = { [controller] in controller.stop() }
             closeFocused = true
@@ -171,13 +100,177 @@ struct SourcePlaybackView: View {
             if previous == .choosingFile && state == .buffering { closeFocused = true }
         }
         .onChange(of: accounting?.failed) { _, failed in if failed == true { accountingFailed() } }
-        .onExitCommand { stopAndClose() }
         .onChange(of: scenePhase) { _, phase in if phase != .active { stopAndClose() } }
         .onDisappear { closing = true; controller.stop(); Task { await model.stop(); await subtitles.stop(); _ = await accounting?.close() } }
     }
+
+    private var statusPanel: some View {
+        VStack(spacing: 24) {
+            if let accountingError {
+                Text(accountingError).accessibilityIdentifier("source-accounting-error")
+                Button("Retry saving and close") { stopAndClose() }
+            } else if resumePending {
+                Text("Continue watching?").font(.title)
+                Button("Resume from \((accounting?.initialProgress?.time ?? 0) / 1000)s") {
+                    Task { await beginPlayback(from: Int(min(accounting?.initialProgress?.time ?? 0, UInt64(Int32.max)))) }
+                }.accessibilityIdentifier("source-resume")
+                Button("Start from beginning") { Task { await beginPlayback(from: 0) } }
+                    .accessibilityIdentifier("source-restart")
+            } else if case .failed(let failure) = model.coordinator.state {
+                Text(failure.message).accessibilityIdentifier("source-playback-error")
+                Button("Retry source") {
+                    let position = milliseconds
+                    reset()
+                    Task {
+                        guard await subtitles.stop() else { return }
+                        subtitles = PlaybackSubtitlesModel()
+                        await beginPlayback(from: position)
+                    }
+                }
+            } else if model.coordinator.state == .choosingFile, let files = model.files {
+                Text("Choose a video file").font(.title)
+                ScrollView {
+                    VStack {
+                        ForEach(files.files ?? [], id: \.index) { file in
+                            Button { Task { await model.select(fileIndex: file.index) } } label: {
+                                Text(file.path).lineLimit(2)
+                            }.disabled(file.padding || file.bytes == 0).focused($focusedFile, equals: file.index)
+                        }
+                        HStack {
+                            if let offset = files.offset, offset > 0 { Button("Previous files") { Task { await model.showFiles(offset: max(0, offset - 24)) } } }
+                            if let offset = files.offset, let total = files.total, offset + 24 < total { Button("More files") { Task { await model.showFiles(offset: offset + 24) } } }
+                        }
+                    }
+                }.focusSection()
+            } else { ProgressView("Preparing video…") }
+            HStack {
+                Spacer()
+                Button("Close") { stopAndClose() }.focused($closeFocused)
+                Spacer()
+            }.focusSection()
+        }
+        .padding(40)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.black)
+    }
+    private func player(_ url: URL) -> some View {
+        ZStack(alignment: .bottom) {
+            VLCPlaybackSurface(controller: controller, url: url, audioIndex: audio, subtitleIndex: subtitle,
+                paused: paused, seekRequest: seekRequest, seekMilliseconds: seekTarget, externalSubtitleURL: subtitles.url, externalSubtitleID: subtitles.selectionID) { [token = model.generation] snapshot in
+                guard let token, token == model.generation, !closing else { return }
+                if let accounting {
+                    accounting.activateDecoder(token)
+                    let state: PlaybackAccountingOwner.State = snapshot.state == .playing ? .playing : snapshot.state == .paused ? .paused : .other
+                    guard accounting.sample(time: snapshot.milliseconds, duration: snapshot.durationMilliseconds,
+                                            state: state, decoder: token, reposition: snapshot.reposition) else {
+                        accountingFailed(); return
+                    }
+                }
+                if let rejected = snapshot.failedSubtitleSelection { subtitles.decoderFailed(selectionID: rejected) }
+                bufferingProgress = snapshot.bufferingProgress
+                milliseconds = snapshot.milliseconds
+                durationMilliseconds = snapshot.durationMilliseconds
+                audioCount = snapshot.audioTracks; subtitleCount = snapshot.subtitleTracks
+                if snapshot.state == .error { controller.stop(); model.coordinator.receive(.failed(.decoder), generation: token) }
+                else if snapshot.state == .stopped, hasPlayed { stopAndClose() }
+                else if snapshot.state == .paused { model.coordinator.receive(.paused, generation: token) }
+                else if snapshot.state == .playing, snapshot.milliseconds > 0 {
+                    if model.coordinator.state == .seeking, abs(snapshot.milliseconds - seekTarget) > 1000 { return }
+                    hasPlayed = true
+                    model.coordinator.receive(.playing, generation: token)
+                    model.coordinator.reportProgress(milliseconds: snapshot.milliseconds, generation: token)
+                }
+            }.id(url).frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            if overlay == .hidden {
+                Button(action: showTransport) {
+                    Rectangle().fill(.black.opacity(0.01))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .contentShape(Rectangle())
+                }
+                    .buttonStyle(VideoFocusStyle())
+                    .focusEffectDisabled()
+                    .focused($playerFocus, equals: .video)
+                    .accessibilityLabel("Show playback controls")
+                    .accessibilityIdentifier("source-show-controls")
+
+            } else {
+                VStack(spacing: 18) {
+                    if overlay == .transport {
+                        HStack {
+                            Text("\(milliseconds / 1000)s").monospacedDigit().accessibilityIdentifier("source-playback-time")
+                                .accessibilityValue(durationMilliseconds > 0 ? "Duration: \(durationMilliseconds / 1000) seconds" : "Duration unknown")
+                            ProgressView(value: Double(max(0, min(milliseconds, durationMilliseconds))),
+                                         total: Double(max(1, durationMilliseconds)))
+                            Text(durationMilliseconds > 0 ? "\(durationMilliseconds / 1000)s" : "—").monospacedDigit()
+                        }
+                        HStack {
+                            Button("Back 10 seconds") { seek(to: max(0, milliseconds - 10000)) }
+                            Button(paused ? "Resume" : "Pause") { paused.toggle() }.focused($playerFocus, equals: .transport)
+                            Button("Forward 10 seconds") { seek(to: min(durationMilliseconds > 0 ? durationMilliseconds - 1 : Int(Int32.max), milliseconds + 10000)) }
+                            Button("Audio & Subtitles") { overlay = .settings; playerFocus = .settings }
+                            if model.diagnostics != nil {
+                                Button("Playback details") { overlay = .diagnostics; playerFocus = .diagnostics }
+                            }
+                            Button("Hide controls", action: hideControls)
+                        }
+                    } else if overlay == .settings {
+                        Text("Audio & Subtitles").font(.title2)
+                        HStack {
+                            Button("Done", action: showTransport).focused($playerFocus, equals: .settings)
+                            if audioCount > 1 { Button("Next audio track") { audio = (audio + 1) % audioCount } }
+                            if subtitleCount > 0 { Button("Next embedded subtitle") { subtitles.disable(); subtitle = subtitle + 1 >= subtitleCount ? -1 : subtitle + 1 } }
+                        }
+                        if !subtitleChoices.isEmpty || subtitleCount > 0 {
+                            ScrollView(.horizontal) {
+                                HStack {
+                                    Button("Subtitles off") { subtitles.disable(); subtitle = -1 }
+                                    ForEach(Array(subtitleChoices.enumerated()), id: \.offset) { _, track in
+                                        Button(track.label ?? track.language) { subtitle = -1; Task { await subtitles.choose(track) } }
+                                    }
+                                }.padding(16)
+                            }
+                        }
+                        if subtitles.loading { Text("Loading subtitles…") }
+                        if let error = subtitles.error ?? subtitles.discoveryError { Text(error) }
+                    } else {
+                        if let diagnostic = model.diagnostics {
+                            VStack(spacing: 4) {
+                                Text("Engine: \(diagnostic.engineState.rawValue) · Peers: \(diagnostic.livePeers.map(String.init) ?? "Unknown") · Download: \(diagnostic.downloadBytesPerSecond.map { "\($0 / 1024) KiB/s" } ?? "Unknown")")
+                                Text("Verified: \(diagnostic.verifiedBytes / 1024) / \(diagnostic.totalBytes / 1024) KiB · Cache allocated: \(diagnostic.cacheAllocatedBytes.map { "\($0 / 1024) KiB" } ?? "Unknown")")
+                                Text("Decoder buffer readiness: \(bufferingProgress.map { "\(Int($0 * 100))%" } ?? "Unknown")")
+                            }.font(.caption).monospacedDigit().accessibilityElement(children: .combine)
+                                .accessibilityIdentifier("source-diagnostics")
+                        }
+
+                        Button("Done", action: showTransport).focused($playerFocus, equals: .diagnostics)
+                    }
+                }
+                .padding(32)
+                .background(.black.opacity(0.82), in: RoundedRectangle(cornerRadius: 28))
+                .padding(.horizontal, 72).padding(.bottom, 50)
+            }
+        }
+        .ignoresSafeArea()
+        .onMoveCommand { _ in if overlay == .hidden { showTransport() } }
+        .defaultFocus($playerFocus, .video)
+        .onAppear { playerFocus = .video }
+    }
+
+    private func showTransport() {
+        overlay = .transport
+        playerFocus = .transport
+    }
+
+    private func hideControls() {
+        overlay = .hidden
+        playerFocus = .video
+    }
+
     private func beginPlayback(from position: Int) async {
         guard !closing else { return }
         resumePending = false
+        hideControls()
         seekTarget = position
         seekRequest = position > 0 ? UUID() : nil
         await model.start(request)
