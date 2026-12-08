@@ -65,7 +65,7 @@ Browse a catalogue or search by title. Open details; for a series choose season 
 
 ### Control and resume
 
-Use the Siri Remote to pause, seek, choose audio/subtitle tracks and exit. Seeking into an undownloaded region reprioritizes the necessary pieces. Returning to the source list stops the prior session before a new source starts. Returning to the app offers Resume for the same episode and position. Playback position is associated with the title/video identity rather than one transient source URL.
+Use the Siri Remote to pause, seek, choose audio/subtitle tracks and exit. Seeking into an undownloaded region reprioritizes the necessary pieces. Returning to the source list stops the prior session before a new source starts. Selecting the same episode resumes from its saved position. Start from Beginning is available in the player controls. Playback position is associated with the title/video identity rather than one transient source URL.
 
 ### Recover from failure
 

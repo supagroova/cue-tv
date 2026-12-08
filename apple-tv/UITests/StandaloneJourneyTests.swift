@@ -192,7 +192,7 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
         }
         func openPlayerOption(_ name: String) {
             let button = app.buttons[name]
-            for _ in 0..<4 where !button.hasFocus { XCUIRemote.shared.press(.right) }
+            for _ in 0..<6 where !button.hasFocus { XCUIRemote.shared.press(.right) }
             XCTAssertTrue(button.hasFocus)
             XCUIRemote.shared.press(.select)
         }
@@ -416,51 +416,26 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
                     }
                 }
                 XCUIRemote.shared.press(.select)
-                XCTAssertTrue(app.buttons["source-resume"].waitForExistence(timeout: 10))
-                XCTAssertTrue(app.buttons["source-restart"].exists)
-                let resumeButton = app.buttons["source-resume"]
-                let savedLabel = resumeButton.label
-                let savedSeconds = try XCTUnwrap(Int(savedLabel.replacingOccurrences(of: "Resume from ", with: "").dropLast()))
-                XCTAssertGreaterThanOrEqual(savedSeconds, 8)
-                XCTAssertLessThanOrEqual(abs(savedSeconds - lastVisibleSeconds), 15, "Restored position meets the resume tolerance")
-                XCTAssertFalse(app.otherElements["vlc-video-surface"].exists, "Resume choice precedes decoder startup")
-                XCUIRemote.shared.press(.menu)
-                XCTAssertTrue(source.waitForExistence(timeout: 5))
-                expectation(for: NSPredicate { _, _ in source.hasFocus }, evaluatedWith: nil)
-                waitForExpectations(timeout: 5)
-                XCUIRemote.shared.press(.select)
-                XCTAssertTrue(resumeButton.waitForExistence(timeout: 10))
-                XCTAssertEqual(resumeButton.label, savedLabel, "Cancelling Resume must not overwrite the saved clock")
-                for _ in 0..<3 where !resumeButton.hasFocus { XCUIRemote.shared.press(.up) }
-                XCTAssertTrue(resumeButton.hasFocus)
-                XCUIRemote.shared.press(.select)
                 chooseFeedFile()
                 revealControls()
                 XCTAssertTrue(clock.waitForExistence(timeout: 25))
-                expectation(for: NSPredicate { _, _ in clock.exists && (clock.playbackSeconds ?? 0) >= savedSeconds - 1 }, evaluatedWith: nil)
+                let earliestResume = max(8, lastVisibleSeconds - 15)
+                expectation(for: NSPredicate { _, _ in (clock.playbackSeconds ?? 0) >= earliestResume }, evaluatedWith: nil)
                 waitForExpectations(timeout: 5)
+                let resumedSeconds = try XCTUnwrap(clock.playbackSeconds)
+                XCTAssertLessThanOrEqual(abs(resumedSeconds - lastVisibleSeconds), 15, "Restored position meets the resume tolerance")
                 if relaunch {
-                    let resumedSeconds = try XCTUnwrap(clock.playbackSeconds)
-                    print("CUE_RESUME_MEASUREMENT last=\(lastVisibleSeconds) restored=\(savedSeconds) resumed=\(resumedSeconds)")
+                    print("CUE_RESUME_MEASUREMENT last=\(lastVisibleSeconds) resumed=\(resumedSeconds)")
                 }
-                XCTAssertFalse(app.staticTexts["source-accounting-error"].exists)
-                XCUIRemote.shared.press(.menu)
-                XCUIRemote.shared.press(.menu)
-                XCTAssertTrue(source.waitForExistence(timeout: 5))
-                expectation(for: NSPredicate { _, _ in source.hasFocus }, evaluatedWith: nil)
+                openPlayerOption("Start from beginning")
+                expectation(for: NSPredicate { _, _ in
+                    guard let time = clock.playbackSeconds else { return false }
+                    return time < 5
+                }, evaluatedWith: nil)
                 waitForExpectations(timeout: 5)
-                XCUIRemote.shared.press(.select)
-                let restart = app.buttons["source-restart"]
-                XCTAssertTrue(restart.waitForExistence(timeout: 10))
-                for _ in 0..<3 where !restart.hasFocus { XCUIRemote.shared.press(.up) }
-                XCTAssertTrue(restart.hasFocus)
-                XCUIRemote.shared.press(.select)
-                chooseFeedFile()
-                revealControls()
-                XCTAssertTrue(clock.waitForExistence(timeout: 25))
-                expectation(for: NSPredicate { _, _ in clock.exists && (clock.playbackSeconds ?? 0) >= 1 }, evaluatedWith: nil)
+                expectation(for: NSPredicate { _, _ in (clock.playbackSeconds ?? 0) >= 1 }, evaluatedWith: nil)
                 waitForExpectations(timeout: 5)
-                XCTAssertLessThan(try XCTUnwrap(clock.playbackSeconds), 5, "Restart must decode from the beginning, not the saved position")
+                XCTAssertLessThan(try XCTUnwrap(clock.playbackSeconds), 5, "Restart plays from the beginning")
                 XCTAssertFalse(app.staticTexts["source-accounting-error"].exists)
                 XCUIRemote.shared.press(.menu)
                 XCUIRemote.shared.press(.menu)

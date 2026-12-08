@@ -6,7 +6,6 @@ struct SourcePlaybackView: View {
     let request: CorePlaybackRequest
     var title: String? = nil
     var episodeLabel: String? = nil
-    var resumeAutomatically = false
     var episode: ShowRSSEpisodeMatcher.Number? = nil
     var acquireAccounting: (@MainActor () async -> PlaybackAccountingOwner?)? = nil
     var discoverSubtitles: (@MainActor () async throws -> CoreSubtitleDiscovery)? = nil
@@ -32,7 +31,6 @@ struct SourcePlaybackView: View {
     @State private var hasPlayed = false
     @State private var accounting: PlaybackAccountingOwner?
     @State private var accountingError: String?
-    @State private var resumePending = false
     @State private var closing = false
     @FocusState private var closeFocused: Bool
     @FocusState private var focusedFile: Int?
@@ -53,7 +51,7 @@ struct SourcePlaybackView: View {
 
     var body: some View {
         Group {
-            if let url = model.playbackURL, accountingError == nil, !resumePending,
+            if let url = model.playbackURL, accountingError == nil,
                canShowPlayer {
                 player(url)
             } else {
@@ -88,13 +86,9 @@ struct SourcePlaybackView: View {
                     return
                 }
                 guard !closing, !Task.isCancelled else { _ = await owner.close(); return }
-                if let time = owner.initialProgress?.time, time > 0 {
-                    if resumeAutomatically { await beginPlayback(from: Int(min(time, UInt64(Int32.max)))) }
-                    else { resumePending = true }
-                    return
-                }
             }
-            await beginPlayback(from: 0)
+            let savedPosition = accounting?.initialProgress?.time ?? 0
+            await beginPlayback(from: Int(min(savedPosition, UInt64(Int32.max))))
         }
         .task(id: DiscoveryKey(generation: model.generation, ready: model.playbackURL != nil)) {
             guard model.playbackURL != nil, let discoverSubtitles else { return }
@@ -117,13 +111,6 @@ struct SourcePlaybackView: View {
             if let accountingError {
                 Text(accountingError).accessibilityIdentifier("source-accounting-error")
                 Button("Retry saving and close") { stopAndClose() }
-            } else if resumePending {
-                Text("Continue watching?").font(.title)
-                Button("Resume from \((accounting?.initialProgress?.time ?? 0) / 1000)s") {
-                    Task { await beginPlayback(from: Int(min(accounting?.initialProgress?.time ?? 0, UInt64(Int32.max)))) }
-                }.accessibilityIdentifier("source-resume")
-                Button("Start from beginning") { Task { await beginPlayback(from: 0) } }
-                    .accessibilityIdentifier("source-restart")
             } else if case .failed(let failure) = model.coordinator.state {
                 Text(failure.message).accessibilityIdentifier("source-playback-error")
                 Button("Retry source") {
@@ -247,6 +234,9 @@ struct SourcePlaybackView: View {
                             overlay = .diagnostics
                             playerFocus = .diagnostics
                         }
+                    }
+                    transportButton("Start from beginning", icon: "backward.end.fill") {
+                        seek(to: 0)
                     }
                 }
             }
@@ -381,7 +371,6 @@ struct SourcePlaybackView: View {
 
     private func beginPlayback(from position: Int) async {
         guard !closing else { return }
-        resumePending = false
         hideControls()
         seekTarget = position
         seekRequest = position > 0 ? UUID() : nil

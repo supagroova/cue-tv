@@ -1291,3 +1291,9 @@ On tvOS 26.5, the owned showRSS playback and resume, one-select Home playback an
 Selecting a title or episode now starts its sole playable source after the complete lookup. An explicit Choose Source menu remains available. A complete torrent file list can select its sole eligible video without an episode hint. Incomplete lists retain the picker.
 
 The tvOS 26.5 owned fixture played from its sole source without another Select press, and Back restored focus. The two-source journey retained the picker. Five showRSS unit tests and 29 harness tests passed.
+
+## Automatic resume and player restart
+
+Playback now resumes automatically after a source is selected. Start from Beginning is in the transport controls and seeks to zero in the existing player. The Home Continue Watching shelf remains available.
+
+The tvOS 26.5 direct Home and manual showRSS source simulator journeys verified automatic resume after relaunch. The manual source journey also verified restart from the transport controls. The 29 harness tests passed.

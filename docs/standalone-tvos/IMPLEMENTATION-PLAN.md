@@ -144,7 +144,7 @@ Then run a separate independence demonstration with a permitted external swarm: 
 1. Save title/video identity, position, duration and timestamps periodically and on pause/exit. Keep source URL separate so expiring sources can be resolved again. Select a save cadence consistent with the PRD's 15-second resume tolerance.
 2. Implement library add/remove and watched changes through Core. Define completion threshold, manual override precedence, conflict rules and account switching in an explicit decision record; inspect upstream semantics before implementation.
 3. Persist a bounded, identity-scoped sync queue if Core does not already supply equivalent behavior. Use idempotent operations, capped retry/backoff and visible recoverable errors. Never replay one account's writes into another.
-4. Handle Home/sleep/interruption/network changes: save promptly, cancel transfer and blocked reads, restore selected title and offer resume on return. Do not depend on a background timer firing after suspension.
+4. Handle Home/sleep/interruption/network changes: save promptly, cancel transfer and blocked reads, restore the selected title and resume from saved progress when selected again. Provide Start from Beginning in the player. Do not depend on a background timer firing after suspension.
 5. Add diagnostics with error category, engine phase and local counters. Redact account tokens, tracker passkeys, configured URLs and viewing identifiers by default; no automatic upload.
 
 **Exit:** ten exit/relaunch cycles meet resume tolerance; offline edits reconcile under documented rules; cache removal leaves account state intact; sign-out and identity changes leak neither data nor callbacks.

@@ -81,7 +81,6 @@ struct StandaloneHome: View {
     struct SelectedSource: Identifiable {
         let id = UUID()
         let request: CorePlaybackRequest
-        var resumeAutomatically = false
         var episode: ShowRSSEpisodeMatcher.Number?
         var title: String?
         var episodeLabel: String?
@@ -103,7 +102,7 @@ struct StandaloneHome: View {
                     let episode = entry.release.episode.map {
                         ShowRSSEpisodeMatcher.Number(season: $0.season, episode: $0.number)
                     }
-                    selectedSource = SelectedSource(request: .torrent(request), resumeAutomatically: true, episode: episode,
+                    selectedSource = SelectedSource(request: .torrent(request), episode: episode,
                         title: entry.series.name, episodeLabel: episode.map { "Season \($0.season) · Episode \($0.episode)" })
                     return
                 }
@@ -540,7 +539,7 @@ struct StandaloneHome: View {
             focusedRow = rememberedRows[screen]
         }) { source in
             SourcePlaybackView(request: source.request, title: source.title, episodeLabel: source.episodeLabel,
-                               resumeAutomatically: source.resumeAutomatically, episode: source.episode,
+                               episode: source.episode,
                                acquireAccounting: { await model.accounting(for: source.request) },
                                discoverSubtitles: model.subtitleDiscovery(for: source.request))
         }
