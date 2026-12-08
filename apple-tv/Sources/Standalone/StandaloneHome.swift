@@ -23,6 +23,7 @@ struct StandaloneHome: View {
     @State private var showAddons = false
     @State private var initialAddonTab = AddonManagerView.Tab.installed
     @State private var skippedSourceSetup = false
+    @State private var featuredShowID: String?
     @State private var episodeFilter: (title: String, all: Bool)?
 
     private func openAddons(at tab: AddonManagerView.Tab = .installed) {
@@ -190,6 +191,33 @@ struct StandaloneHome: View {
         screen = .feeds
     }
 
+    private func openFeedShow(_ entry: ShowRSSSubscriptions.Recent, revision: UInt64) {
+        rememberedRows[.catalogs] = .show(entry.series.imdb)
+        Task {
+            if await model.perform(expectedRevision: revision, { service, revision in
+                guard let native = service as? NativeCoreService else { throw NativeCoreService.Failure.invalidRequest }
+                try await native.loadFeedSeries(entry.series.imdb, expectedRevision: revision)
+            }) {
+                detailsOrigin = .catalogs
+                screen = .details
+            }
+        }
+    }
+
+    private func featuredShow(_ entry: ShowRSSSubscriptions.Recent, revision: UInt64) -> some View {
+        HStack(spacing: 24) {
+            BrowseArtwork(url: entry.series.poster, width: 90, height: 128, symbol: "tv")
+            VStack(alignment: .leading, spacing: 10) {
+                Text(entry.series.name).font(.title2).lineLimit(1)
+                Button("View episodes") { openFeedShow(entry, revision: revision) }
+                    .accessibilityIdentifier("home-feature-episodes")
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(16)
+        .background(.regularMaterial, in: .rect(cornerRadius: 20))
+    }
+
     private func showRSSHome(_ state: CoreSnapshot.Model) -> some View {
         let recent = showRSS.recent
         let resumable = (state.continuingSeries ?? []).compactMap { progress in
@@ -198,7 +226,12 @@ struct StandaloneHome: View {
             recent.first { $0.series.imdb == progress.metaId && $0.id == progress.videoId }
                 .map { (entry: $0, progress: progress) }
         }
+        let shows = showRSS.shows
+        let feature = shows.first { $0.series.imdb == featuredShowID } ?? resumable.first?.entry ?? shows.first
         return VStack(alignment: .leading, spacing: 16) {
+            if let feature {
+                featuredShow(feature, revision: state.revision)
+            }
             if !resumable.isEmpty {
                 episodeShelf("Continue Watching") {
                     ForEach(resumable, id: \.entry.id) { item in
@@ -209,16 +242,7 @@ struct StandaloneHome: View {
             episodeShelf("Your shows") {
                 ForEach(showRSS.shows) { entry in
                     Button {
-                        rememberedRows[.catalogs] = .show(entry.series.imdb)
-                        Task {
-                            if await model.perform(expectedRevision: state.revision, { service, revision in
-                                guard let native = service as? NativeCoreService else { throw NativeCoreService.Failure.invalidRequest }
-                                try await native.loadFeedSeries(entry.series.imdb, expectedRevision: revision)
-                            }) {
-                                detailsOrigin = .catalogs
-                                screen = .details
-                            }
-                        }
+                        openFeedShow(entry, revision: state.revision)
                     } label: {
                         ShowCover(title: entry.series.name, poster: entry.series.poster)
                     }
@@ -884,6 +908,20 @@ struct StandaloneHome: View {
         }
         .onChange(of: model.canSignOut) { _, signedIn in
             if !signedIn { skippedSourceSetup = false }
+        }
+        .task(id: focusedRow) {
+            guard screen == .catalogs else { return }
+            let showID: String?
+            switch focusedRow {
+            case let .show(id): showID = id
+            case let .continuing(id): showID = showRSS.recent.first { $0.id == id }?.series.imdb
+            default: showID = nil
+            }
+            guard let showID else { return }
+            do { try await Task.sleep(for: .milliseconds(150)) }
+            catch { return }
+            guard !Task.isCancelled, screen == .catalogs else { return }
+            featuredShowID = showID
         }
         .task(id: restart) { await model.run() }
         .task(id: scenePhase) {
