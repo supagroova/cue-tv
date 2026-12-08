@@ -5,6 +5,7 @@ struct ShowRSSFeedManager: View {
     @State private var address = ""
     @State private var candidate: ShowRSSSubscriptions.Feed?
     @State private var operation: Task<Void, Never>?
+    @State private var showingUnresolved: UUID?
     @State private var message: String?
 
     var body: some View {
@@ -12,7 +13,7 @@ struct ShowRSSFeedManager: View {
             if let message { Text(message).accessibilityIdentifier("showrss-status") }
             if store.storageUnavailable { Text("Saved feeds could not be opened.") }
             else {
-                TextField("showRSS feed URL", text: $address).autocorrectionDisabled()
+                SecureField("Public or personal showRSS feed URL", text: $address).autocorrectionDisabled()
                     .accessibilityIdentifier("showrss-feed-url")
                 Button("Preview feed") { preview() }.disabled(address.isEmpty || operation != nil)
                 if let candidate {
@@ -38,6 +39,17 @@ struct ShowRSSFeedManager: View {
                         Text(feed.series.values.map(\.name).sorted().prefix(3).joined(separator: ", ").nilIfEmpty ?? "showRSS feed")
                         Text("\(feed.releases.count) releases · Updated \(feed.refreshed.formatted())").font(.caption)
                         if store.failed.contains(feed.id) { Text("Refresh failed. Showing saved releases.").font(.caption) }
+                        let unresolved = store.unresolved(feed)
+                        if !unresolved.isEmpty {
+                            Button("\(unresolved.count) releases need an episode match") {
+                                showingUnresolved = showingUnresolved == feed.id ? nil : feed.id
+                            }
+                            if showingUnresolved == feed.id {
+                                ForEach(Array(unresolved.prefix(12).enumerated()), id: \.offset) { _, release in
+                                    Text(release.title).font(.caption)
+                                }
+                            }
+                        }
                         Button("Remove feed", role: .destructive) {
                             do { try store.remove(feed.id) } catch { message = "Could not remove this feed." }
                         }

@@ -486,6 +486,7 @@ async fn own(
                             Command::LibraryWindow { offset, revision, .. } => session.show_library(offset, revision).await,
                             Command::LibraryDetails { index, revision, .. } => session.load_library_details(index, revision).await,
                             Command::LoadDetails { index, revision, .. } => session.load_details(index, revision).await,
+                            Command::LoadFeedSeries { id, revision, .. } => session.load_feed_series(id, revision).await,
                             Command::LoadCatalog { index, revision, query, .. } => match query { Some(query) => session.search_catalog(index, &query, revision).await, None => session.load_catalog(index, revision).await },
                             Command::CatalogChoices { offset, revision, .. } => session.show_catalog_choices(offset, revision).await,
                             Command::CatalogItems { offset, revision, .. } => session.show_catalog_items(offset, revision).await,
@@ -637,6 +638,7 @@ enum Command {
         index: usize,
         revision: u64,
     },
+    LoadFeedSeries { version: u32, id: String, revision: u64 },
     LoadDetails {
         version: u32,
         index: usize,
@@ -672,6 +674,10 @@ impl Command {
             | Self::AppleLogin(..)
             | Self::Login { .. }
             | Self::Reauthenticate { .. } => false,
+            Self::LoadFeedSeries { version, id, .. } => *version == 1
+                && id.strip_prefix("tt").is_some_and(|digits| {
+                    (7..=12).contains(&digits.len()) && digits.bytes().all(|byte| byte.is_ascii_digit())
+                }),
             Self::Logout { version } | Self::RetrySync { version } => *version == 1,
             Self::CancelReauthentication { version, sequence } => *version == 1 && *sequence != 0,
             Self::RefreshAddons { version, .. } | Self::InstallAddon { version, .. }

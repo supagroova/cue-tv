@@ -98,6 +98,12 @@ pub struct Snapshot {
     pub error: Option<&'static str>,
 }
 type SubtitlePlan = (u64, Vec<stremio_core::types::addon::ResourceRequest>);
+enum DetailsTarget {
+    Catalog(usize),
+    Library(usize),
+    FeedSeries(String),
+}
+
 enum Command {
     CancelReauthentication(u64, oneshot::Sender<Result<(), &'static str>>),
     Reauthenticate(String, String, oneshot::Sender<Result<(), &'static str>>),
@@ -165,7 +171,7 @@ enum Command {
     ),
     CatalogChoices(usize, u64, oneshot::Sender<Result<(), &'static str>>),
     CatalogItems(usize, u64, oneshot::Sender<Result<(), &'static str>>),
-    Details(usize, u64, bool, oneshot::Sender<Result<(), &'static str>>),
+    Details(DetailsTarget, u64, oneshot::Sender<Result<(), &'static str>>),
     LibraryWindow(usize, u64, oneshot::Sender<Result<(), &'static str>>),
     DetailsVideos(usize, u64, oneshot::Sender<Result<(), &'static str>>),
     DetailsSeason(Option<u32>, u64, oneshot::Sender<Result<(), &'static str>>),
@@ -548,7 +554,7 @@ impl CoreSession {
     ) -> Result<(), &'static str> {
         let (reply, ack) = oneshot::channel();
         self.commands
-            .try_send(Command::Details(index, expected_revision, true, reply))
+            .try_send(Command::Details(DetailsTarget::Library(index), expected_revision, reply))
             .map_err(|_| "session_unavailable")?;
         ack.await.map_err(|_| "session_stopped")?
     }
@@ -559,10 +565,22 @@ impl CoreSession {
     ) -> Result<(), &'static str> {
         let (reply, ack) = oneshot::channel();
         self.commands
-            .try_send(Command::Details(index, expected_revision, false, reply))
+            .try_send(Command::Details(DetailsTarget::Catalog(index), expected_revision, reply))
             .map_err(|_| "session_unavailable")?;
         ack.await.map_err(|_| "session_stopped")?
     }
+    pub async fn load_feed_series(&self, id: String, revision: u64) -> Result<(), &'static str> {
+        let digits = id.strip_prefix("tt").ok_or("invalid_feed_series")?;
+        if !(7..=12).contains(&digits.len()) || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+            return Err("invalid_feed_series");
+        }
+        let (reply, ack) = oneshot::channel();
+        self.commands
+            .try_send(Command::Details(DetailsTarget::FeedSeries(id), revision, reply))
+            .map_err(|_| "session_unavailable")?;
+        ack.await.map_err(|_| "session_stopped")?
+    }
+
     pub async fn show_details_videos(
         &self,
         offset: usize,
@@ -2122,34 +2140,26 @@ async fn run(
                 let _ = reply.send(Ok(()));
                 continue;
             }
-            Command::Details(index, expected, from_library, reply) => {
+            Command::Details(target, expected, reply) => {
+                let from_library = matches!(target, DetailsTarget::Library(_));
                 if expected != revision {
-                    let _ = reply.send(Err(if from_library {
-                        "stale_library"
-                    } else {
-                        "stale_catalog"
-                    }));
+                    let _ = reply.send(Err(if from_library { "stale_library" } else { "stale_catalog" }));
                     continue;
                 }
-                let selected = if from_library {
-                    crate::library::selection(&ctx.library, library_offset, index)
-                } else {
-                    crate::catalog::view(&catalog, catalog_item_offset)
+                let make_selection = |kind: &str, id: &str| DetailsSelected {
+                    meta_path: stremio_core::types::addon::ResourcePath::without_extra("meta", kind, id),
+                    stream_path: None,
+                    guess_stream: false,
+                };
+                let selected = match target {
+                    DetailsTarget::Library(index) => crate::library::selection(&ctx.library, library_offset, index),
+                    DetailsTarget::Catalog(index) => crate::catalog::view(&catalog, catalog_item_offset)
                         .and_then(|view| view.items.into_iter().nth(index))
-                        .map(|item| DetailsSelected {
-                            meta_path: stremio_core::types::addon::ResourcePath::without_extra(
-                                "meta", &item.kind, &item.id,
-                            ),
-                            stream_path: None,
-                            guess_stream: false,
-                        })
+                        .map(|item| make_selection(&item.kind, &item.id)),
+                    DetailsTarget::FeedSeries(id) => Some(make_selection("series", &id)),
                 };
                 let Some(selected) = selected else {
-                    let _ = reply.send(Err(if from_library {
-                        "invalid_library_item"
-                    } else {
-                        "invalid_catalog_item"
-                    }));
+                    let _ = reply.send(Err(if from_library { "invalid_library_item" } else { "invalid_catalog_item" }));
                     continue;
                 };
                 let Some(next) = details_generation.checked_add(1) else {

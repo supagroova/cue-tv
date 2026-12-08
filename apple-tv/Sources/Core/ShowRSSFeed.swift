@@ -34,10 +34,19 @@ nonisolated enum ShowRSSFeed {
         return reader.releases
     }
 
-    static func loadPublic(_ url: URL) async throws -> [ShowRSSRelease] {
-        guard url.scheme == "https", url.host == "showrss.info", url.port == nil,
-              url.user == nil, url.password == nil, url.fragment == nil,
-              url.path.wholeMatch(of: /\/show\/[0-9]+\.rss/) != nil else { throw Failure.invalidURL }
+    static func isPersonal(_ url: URL) -> Bool {
+        url.path.wholeMatch(of: /\/user\/[0-9]+\.rss/) != nil
+    }
+
+    static func accepts(_ url: URL) -> Bool {
+        url.absoluteString.utf8.count <= 4096 &&
+            url.scheme == "https" && url.host == "showrss.info" && url.port == nil &&
+            url.user == nil && url.password == nil && url.fragment == nil &&
+            (isPersonal(url) || url.path.wholeMatch(of: /\/show\/[0-9]+\.rss/) != nil)
+    }
+
+    static func load(_ url: URL) async throws -> [ShowRSSRelease] {
+        guard accepts(url) else { throw Failure.invalidURL }
         return try await parse(fetch(url, limit: limit))
     }
 

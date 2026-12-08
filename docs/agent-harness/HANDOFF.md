@@ -1231,3 +1231,13 @@ Add-ons & sources can preview, save, remove and refresh public showRSS feeds.
 The app retains bounded last-good results and uses TVmaze show/alias validation
 before matching numbered episodes to the current Core metadata. The focused
 simulator suite passed three tests including persistence and source isolation.
+
+## Personal showRSS feeds and recent releases
+
+Personal feed URLs are device-local Keychain items and their query strings
+do not appear in the subscription file. Cached releases remain in the
+versioned app-private index. Recently released opens the series through Core
+so the app resolves the exact episode from the normal metadata. Ambiguous
+items remain visible in the feed manager. Four focused simulator tests passed
+(`569c4357245b4e61a1897c34ae188977`), including synthetic personal feed parsing,
+persistence, URL secrecy and removal. A real personal feed has yet to be tested.
