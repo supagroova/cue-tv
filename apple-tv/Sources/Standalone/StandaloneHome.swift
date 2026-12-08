@@ -2,6 +2,7 @@ import SwiftUI
 
 struct StandaloneHome: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.resetFocus) private var resetFocus
     @Namespace private var contentFocus
     @State private var model: StandaloneModel
     @State private var showRSS: ShowRSSSubscriptions
@@ -798,8 +799,8 @@ struct StandaloneHome: View {
                                                 .accessibilityIdentifier("episode-\(video.id)")
                                                 .focused($focusedRow, equals: .video(video.id))
                                                 .prefersDefaultFocus(
-                                                    rememberedRows[.details] == .video(video.id)
-                                                        || (!showAll && matchingRows.first?.element.id == video.id),
+                                                    (rememberedRows[.details] ?? matchingRows.first.map { .video($0.element.id) })
+                                                        == .video(video.id),
                                                     in: contentFocus
                                                 )
                                                 .contextMenu {
@@ -1033,10 +1034,10 @@ struct StandaloneHome: View {
             returnToDetailsAfterPlayback = false
             let destination = screen
             Task {
-                focusedRow = nil
                 await Task.yield()
-                guard screen == destination else { return }
-                focusedRow = rememberedRows[destination]
+                guard screen == destination, let row = rememberedRows[destination] else { return }
+                resetFocus(in: contentFocus)
+                focusedRow = row
             }
         }) { source in
             SourcePlaybackView(request: source.request, title: source.title, episodeLabel: source.episodeLabel,
