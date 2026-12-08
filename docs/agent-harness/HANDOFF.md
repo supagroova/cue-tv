@@ -1285,3 +1285,9 @@ The tvOS 26.5 owned-fixture journey passed playback from Home and one-select res
 The player keeps its video surface full screen and now uses a bottom fade, show and episode context, a wide progress bar, elapsed and remaining time, and compact transport controls. Audio, subtitles and diagnostics open in on-demand panels.
 
 On tvOS 26.5, the owned showRSS playback and resume, one-select Home playback and resume, and subtitle enable/disable simulator journeys passed. Both local HTTPS tests passed using `scripts/fixtures/check-https.sh`. `make check` passed 29 harness tests. Physical Apple TV remains pending.
+
+## Single playable source selection
+
+Selecting a title or episode now starts its sole playable source after the complete lookup. An explicit Choose Source menu remains available. A complete torrent file list can select its sole eligible video without an episode hint. Incomplete lists retain the picker.
+
+The tvOS 26.5 owned fixture played from its sole source without another Select press, and Back restored focus. The two-source journey retained the picker. Five showRSS unit tests and 29 harness tests passed.
