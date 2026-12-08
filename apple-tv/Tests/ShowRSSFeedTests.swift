@@ -84,6 +84,24 @@ nonisolated final class ShowRSSFeedTests: XCTestCase {
         XCTAssertThrowsError(try ShowRSSFeedSecrets.read(id))
     }
 
+    func testSelectsOnlyUnambiguousTorrentVideo() {
+        let episode = ShowRSSEpisodeMatcher.Number(season: 2, episode: 3)
+        func file(_ index: Int, _ path: String, padding: Bool = false) -> TorrentMetadataSnapshot.File {
+            .init(index: index, path: path, bytes: 42, padding: padding)
+        }
+        let exact = file(7, "Show/Show.S02E03-episode03.mkv")
+        let wrong = file(6, "Show/Show.S02E04.mp4")
+        let other = file(2, "Show/video.mp4")
+        let sample = file(9, "Show/Sample/Show.S02E03.mp4")
+        let padding = file(8, "Show/Show.S02E03.mp4", padding: true)
+        XCTAssertEqual(ShowRSSEpisodeMatcher.playbackFile(in: [wrong, exact, sample, padding], episode: episode), 7)
+        XCTAssertEqual(ShowRSSEpisodeMatcher.playbackFile(in: [other, sample], episode: episode), 2)
+        XCTAssertNil(ShowRSSEpisodeMatcher.playbackFile(in: [wrong], episode: episode))
+        XCTAssertNil(ShowRSSEpisodeMatcher.playbackFile(in: [wrong, other], episode: episode))
+        XCTAssertNil(ShowRSSEpisodeMatcher.playbackFile(in: [exact, file(3, "Show.2x03.mp4")], episode: episode))
+        XCTAssertNil(ShowRSSEpisodeMatcher.playbackFile(in: [file(1, "Show.S02E03E04.mp4")], episode: episode))
+    }
+
     func testRejectsMalformedXMLAndDTD() {
         for xml in ["<rss version=\"2.0\"><channel>", "<!DOCTYPE rss><rss version=\"2.0\"><channel/></rss>"] {
             XCTAssertThrowsError(try ShowRSSFeed.parse(Data(xml.utf8)))

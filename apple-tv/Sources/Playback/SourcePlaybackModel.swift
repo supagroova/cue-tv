@@ -15,7 +15,7 @@ final class SourcePlaybackModel {
     private let cache: TorrentCacheStore
     init(cache: TorrentCacheStore = .shared) { self.cache = cache }
 
-    func start(_ source: CorePlaybackRequest) async {
+    func start(_ source: CorePlaybackRequest, episode: ShowRSSEpisodeMatcher.Number? = nil) async {
         let next = SourceOwner()
         guard let token = await coordinator.begin(teardown: { [weak self] in
             self?.stopDecoder()
@@ -49,7 +49,11 @@ final class SourcePlaybackModel {
                 case .ready:
                     files = snapshot
                     if let index = request.fileIndex { await select(fileIndex: Int(index)) }
-                    else { coordinator.receive(.choosingFile, generation: token) }
+                    else if let episode, let files = snapshot.files, snapshot.offset == 0,
+                            snapshot.total == files.count,
+                            let index = ShowRSSEpisodeMatcher.playbackFile(in: files, episode: episode) {
+                        await select(fileIndex: index)
+                    } else { coordinator.receive(.choosingFile, generation: token) }
                     return
                 case .failed:
                     coordinator.receive(.failed(.native(code: snapshot.errorCode)), generation: token)

@@ -13,7 +13,8 @@ media = output / "CueTV-fixtures"
 media.mkdir()
 files = []
 for name in ("episode01.mp4", "episode02.mp4", "tail-index.mp4"):
-    target = media / name
+    filename = {"episode01.mp4": "S02E01-episode01.mp4", "episode02.mp4": "S02E02-episode02.mp4"}.get(name, name)
+    target = media / filename
     subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-stream_loop", "2",
                     "-i", str(root / "apple-tv/Resources/PlaybackLab" / name),
                     "-c", "copy", "-movflags", "+faststart", str(target)], check=True)
@@ -21,7 +22,7 @@ for name in ("episode01.mp4", "episode02.mp4", "tail-index.mp4"):
         "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", str(target)], text=True))
     if duration < 35:
         raise RuntimeError("Journey fixture is too short")
-    files.append({"index": len(files), "path": name, "bytes": target.stat().st_size, "durationSeconds": duration,
+    files.append({"index": len(files), "path": filename, "bytes": target.stat().st_size, "durationSeconds": duration,
                   "sha256": hashlib.sha256(target.read_bytes()).hexdigest()})
 content = b"".join((media / item["path"]).read_bytes() for item in files)
 info = {"name": "CueTV-fixtures", "piece length": 16384,

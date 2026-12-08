@@ -65,6 +65,13 @@ final class ShowRSSSubscriptions {
         } catch { storageUnavailable = true }
     }
 
+    #if DEBUG
+    convenience init(fixture: Feed) {
+        self.init(file: nil)
+        feeds = [fixture]
+    }
+    #endif
+
     private func persist(_ list: [Feed]) throws {
         guard !storageUnavailable else { throw ShowRSSFeed.Failure.unavailable }
         if let file {

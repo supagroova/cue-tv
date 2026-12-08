@@ -3,11 +3,12 @@ import SwiftUI
 struct StandaloneHome: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var model: StandaloneModel
-    @State private var showRSS = ShowRSSSubscriptions()
+    @State private var showRSS: ShowRSSSubscriptions
     private let feedSources: [String: [String: [ShowRSSRelease]]]
     private let makeSignIn: @MainActor () -> AccountSignInModel
-    init(model: StandaloneModel = StandaloneModel(), feedSources: [String: [String: [ShowRSSRelease]]] = [:], makeSignIn: @escaping @MainActor () -> AccountSignInModel = { AccountSignInModel() }) {
+    init(model: StandaloneModel = StandaloneModel(), feedSources: [String: [String: [ShowRSSRelease]]] = [:], showRSS: ShowRSSSubscriptions = ShowRSSSubscriptions(), makeSignIn: @escaping @MainActor () -> AccountSignInModel = { AccountSignInModel() }) {
         _model = State(initialValue: model)
+        _showRSS = State(initialValue: showRSS)
         _signIn = State(initialValue: makeSignIn())
         self.makeSignIn = makeSignIn
         self.feedSources = feedSources
@@ -25,6 +26,9 @@ struct StandaloneHome: View {
     @State private var accountError: String?
     @State private var selectedSource: SelectedSource?
     @State private var detailsOrigin = Screen.titles
+    @State private var sourcesOrigin = Screen.details
+    @State private var pendingEpisode: String?
+    @State private var episodeTask: Task<Void, Never>?
     enum Screen: Hashable { case catalogs, titles, library, recent, details, sources }
     enum Row: Hashable {
         case recent(String), feedSource(String, String), help, libraryHome, catalog(Int), title(String, String), video(String), movie(String), source(String, Int)
@@ -33,14 +37,45 @@ struct StandaloneHome: View {
     @State private var rememberedRows: [Screen: Row] = [:]
     private var backAction: (() -> Void)? { screen == .catalogs ? nil : { goBack() } }
     private func goBack() {
+        episodeTask?.cancel()
         switch screen {
-        case .sources: screen = .details
+        case .sources: screen = sourcesOrigin
         case .details: screen = detailsOrigin
         case .titles, .library, .recent: screen = .catalogs
         case .catalogs: break
         }
     }
-    struct SelectedSource: Identifiable { let id = UUID(); let request: CorePlaybackRequest }
+    struct SelectedSource: Identifiable {
+        let id = UUID()
+        let request: CorePlaybackRequest
+        var resumeAutomatically = false
+        var episode: ShowRSSEpisodeMatcher.Number?
+    }
+
+    private func startEpisode(_ entry: ShowRSSSubscriptions.Recent, revision: UInt64, chooseSource: Bool) {
+        guard pendingEpisode == nil else { return }
+        rememberedRows[.recent] = .recent(entry.id)
+        pendingEpisode = entry.id
+        episodeTask = Task {
+            defer { pendingEpisode = nil; episodeTask = nil }
+            guard let videoID = await model.selectFeedEpisode(entry, revision: revision),
+                  let current = model.snapshot?.model?.revision,
+                  !Task.isCancelled else { return }
+            if !chooseSource {
+                let request = await model.prepareFeed(entry.release, metaID: entry.series.imdb, videoID: videoID, revision: current)
+                guard !Task.isCancelled else { return }
+                if let request {
+                    let episode = entry.release.episode.map {
+                        ShowRSSEpisodeMatcher.Number(season: $0.season, episode: $0.number)
+                    }
+                    selectedSource = SelectedSource(request: .torrent(request), resumeAutomatically: true, episode: episode)
+                    return
+                }
+            }
+            sourcesOrigin = screen
+            screen = .sources
+        }
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             Text("Cue TV").font(.largeTitle)
@@ -176,17 +211,38 @@ struct StandaloneHome: View {
                             }
                         case .recent:
                             Text("Recently released").font(.title)
-                            ForEach(showRSS.recent) { entry in
-                                Button(entry.release.title) {
-                                    rememberedRows[.recent] = .recent(entry.id)
-                                    Task {
-                                        if await model.perform(expectedRevision: state.revision, { service, revision in
-                                            guard let native = service as? NativeCoreService else { throw NativeCoreService.Failure.invalidRequest }
-                                            try await native.loadFeedSeries(entry.series.imdb, expectedRevision: revision)
-                                        }) { detailsOrigin = .recent; screen = .details }
+                            VStack(alignment: .leading, spacing: 18) {
+                                ForEach(showRSS.recent) { entry in
+                                    Button {
+                                        startEpisode(entry, revision: state.revision, chooseSource: false)
+                                    } label: {
+                                        VStack(alignment: .leading) {
+                                            Text(entry.series.name).font(.headline)
+                                            if let episode = entry.release.episode {
+                                                Text("Season \(episode.season) · Episode \(episode.number)").font(.caption)
+                                            }
+                                        }.frame(maxWidth: .infinity, alignment: .leading)
                                     }
-                                }.focused($focusedRow, equals: .recent(entry.id))
+                                    .accessibilityIdentifier("showrss-episode-\(entry.id)")
+                                    .focused($focusedRow, equals: .recent(entry.id))
+                                    .contextMenu {
+                                        Button("Choose Source") {
+                                            startEpisode(entry, revision: state.revision, chooseSource: true)
+                                        }
+                                        Button("All Episodes") {
+                                            rememberedRows[.recent] = .recent(entry.id)
+                                            Task {
+                                                if await model.perform(expectedRevision: state.revision, { service, revision in
+                                                    guard let native = service as? NativeCoreService else { throw NativeCoreService.Failure.invalidRequest }
+                                                    try await native.loadFeedSeries(entry.series.imdb, expectedRevision: revision)
+                                                }) { detailsOrigin = .recent; screen = .details }
+                                            }
+                                        }.disabled(pendingEpisode != nil)
+                                    }
+                                    if pendingEpisode == entry.id { ProgressView("Opening episode…") }
+                                }
                             }
+                            .defaultFocus($focusedRow, rememberedRows[.recent] ?? .recent(showRSS.recent.first?.id ?? ""))
                             if showRSS.recent.isEmpty { Text("No matched releases yet.") }
                         case .details:
                             if let details = state.details {
@@ -224,7 +280,7 @@ struct StandaloneHome: View {
                                 VStack(alignment: .leading, spacing: 18) {
                                     ForEach(Array(details.videos.enumerated()), id: \.element.id) { index, video in
                                         HStack(spacing: 24) {
-                                            Button(video.season.flatMap { season in video.episode.map { "S\(season) · E\($0) · \(video.title)" } } ?? video.title) { rememberedRows[.details] = .video(video.id); Task { if await model.perform(expectedRevision: state.revision, { try await $0.loadSources(videoIndex: index, expectedRevision: $1) }) { screen = .sources } } }
+                                            Button(video.season.flatMap { season in video.episode.map { "S\(season) · E\($0) · \(video.title)" } } ?? video.title) { rememberedRows[.details] = .video(video.id); Task { if await model.perform(expectedRevision: state.revision, { try await $0.loadSources(videoIndex: index, expectedRevision: $1) }) { sourcesOrigin = .details; screen = .sources } } }
                                             .focused($focusedRow, equals: .video(video.id))
                                             if details.kind == "series", let watched = video.watched {
                                                 WatchedStateControl(watched: watched, subject: video.season.flatMap { season in video.episode.map { "S\(season) E\($0)" } } ?? video.title) { desired in
@@ -235,7 +291,7 @@ struct StandaloneHome: View {
                                             }
                                         }
                                     }
-                                    if details.kind == "movie", details.status == .ready, details.videoTotal == 0 { Button("Choose source") { rememberedRows[.details] = .movie(details.id); Task { if await model.perform(expectedRevision: state.revision, { try await $0.loadSources(videoIndex: nil, expectedRevision: $1) }) { screen = .sources } } }.focused($focusedRow, equals: .movie(details.id)) }
+                                    if details.kind == "movie", details.status == .ready, details.videoTotal == 0 { Button("Choose source") { rememberedRows[.details] = .movie(details.id); Task { if await model.perform(expectedRevision: state.revision, { try await $0.loadSources(videoIndex: nil, expectedRevision: $1) }) { sourcesOrigin = .details; screen = .sources } } }.focused($focusedRow, equals: .movie(details.id)) }
                                     if details.videoOffset > 0 { Button("Previous episodes") { Task { await model.perform(expectedRevision: state.revision) { try await $0.showDetailsVideos(offset: max(0, details.videoOffset - 24), expectedRevision: $1) } } } }
                                     if details.videoOffset + details.videos.count < details.videoTotal { Button("More episodes") { Task { await model.perform(expectedRevision: state.revision) { try await $0.showDetailsVideos(offset: details.videoOffset + details.videos.count, expectedRevision: $1) } } } }
                                 }.frame(maxWidth: .infinity, alignment: .leading).focusSection()
@@ -331,6 +387,7 @@ struct StandaloneHome: View {
             Text("This clears the unreadable sign-in selection so you can continue as a guest or sign in again. Existing encrypted account data stays on this Apple TV; unsynced changes are not restored by signing in again.")
         }
         .onExitCommand(perform: backAction)
+        .onDisappear { episodeTask?.cancel() }
         .task(id: restart) { await model.run() }
         .task(id: scenePhase) {
             if scenePhase == .active { await model.retrySync() }
@@ -350,8 +407,9 @@ struct StandaloneHome: View {
                 onSuccess: { showSignIn = false; screen = .catalogs; restart = UUID() })
         }
         .task(id: scenePhase) { if scenePhase == .active { await showRSS.refresh(dueOnly: true) } }
-        .fullScreenCover(item: $selectedSource, onDismiss: { focusedRow = rememberedRows[.sources] }) { source in
+        .fullScreenCover(item: $selectedSource, onDismiss: { focusedRow = rememberedRows[screen] }) { source in
             SourcePlaybackView(request: source.request,
+                               resumeAutomatically: source.resumeAutomatically, episode: source.episode,
                                acquireAccounting: { await model.accounting(for: source.request) },
                                discoverSubtitles: model.subtitleDiscovery(for: source.request))
         }

@@ -9,6 +9,7 @@ import CoreFoundation
 struct JourneyFixtureView: View {
     @State private var model: StandaloneModel?
     @State private var feedSources: [String: [String: [ShowRSSRelease]]] = [:]
+    @State private var showRSS = ShowRSSSubscriptions(file: nil)
     @State private var failed = false
     @State private var cleared = false
     #if targetEnvironment(simulator)
@@ -17,7 +18,7 @@ struct JourneyFixtureView: View {
     var body: some View {
         Group {
             if cleared { Text("Journey storage cleared") }
-            else if let model { StandaloneHome(model: model, feedSources: feedSources) }
+            else if let model { StandaloneHome(model: model, feedSources: feedSources, showRSS: showRSS) }
             else if failed { Text("Journey fixture could not start") }
             else { ProgressView("Installing owned fixture…") }
         }
@@ -52,7 +53,12 @@ struct JourneyFixtureView: View {
                 if environment["CUE_JOURNEY_SHOWRSS"] == "1" {
                     let url = URL(string: "http://127.0.0.1:42427/showrss-fixture.rss")!
                     let (data, _) = try await URLSession.shared.data(from: url)
-                    feedSources["cue-owned-2"] = ShowRSSEpisodeMatcher.candidates(try ShowRSSFeed.parse(data), externalID: 42, videos: [
+                    let releases = try ShowRSSFeed.parse(data)
+                    if environment["CUE_JOURNEY_DIRECT_EPISODE"] == "1" {
+                        showRSS = ShowRSSSubscriptions(fixture: .init(id: UUID(), url: nil, releases: releases,
+                            series: [42: .init(imdb: "tt0000042", name: "Owned series", aliases: [])], refreshed: Date()))
+                    }
+                    feedSources["cue-owned-2"] = ShowRSSEpisodeMatcher.candidates(releases, externalID: 42, videos: [
                         .init(id: "cue-owned-2:2:2", season: 2, episode: 2)
                     ])
                 }

@@ -4,6 +4,8 @@ import VLCKit
 struct SourcePlaybackView: View {
     private struct DiscoveryKey: Hashable { let generation: UUID?; let ready: Bool }
     let request: CorePlaybackRequest
+    var resumeAutomatically = false
+    var episode: ShowRSSEpisodeMatcher.Number? = nil
     var acquireAccounting: (@MainActor () async -> PlaybackAccountingOwner?)? = nil
     var discoverSubtitles: (@MainActor () async throws -> CoreSubtitleDiscovery)? = nil
     private var subtitleChoices: [CoreSubtitle] {
@@ -84,7 +86,11 @@ struct SourcePlaybackView: View {
                     return
                 }
                 guard !closing, !Task.isCancelled else { _ = await owner.close(); return }
-                if (owner.initialProgress?.time ?? 0) > 0 { resumePending = true; return }
+                if let time = owner.initialProgress?.time, time > 0 {
+                    if resumeAutomatically { await beginPlayback(from: Int(min(time, UInt64(Int32.max)))) }
+                    else { resumePending = true }
+                    return
+                }
             }
             await beginPlayback(from: 0)
         }
@@ -273,7 +279,7 @@ struct SourcePlaybackView: View {
         hideControls()
         seekTarget = position
         seekRequest = position > 0 ? UUID() : nil
-        await model.start(request)
+        await model.start(request, episode: episode)
     }
     private func accountingFailed() {
         controller.stop()

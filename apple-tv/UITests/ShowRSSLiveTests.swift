@@ -2,7 +2,7 @@ import XCTest
 
 /// Opt-in against public showRSS and Stremio services on a disposable guest simulator.
 nonisolated final class ShowRSSLiveTests: XCTestCase {
-    @MainActor func testPublicFeedAddsAndOpensSeries() throws {
+    @MainActor func testPublicFeedAddsAndOffersSources() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["CUE_SHOWRSS_LIVE"] == "1")
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -52,31 +52,16 @@ nonisolated final class ShowRSSLiveTests: XCTestCase {
         XCTAssertTrue(recent.waitForExistence(timeout: 10))
         focus(recent, by: .up)
         remote.press(.select)
+        let episode = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "showrss-episode-")).firstMatch
+        XCTAssertTrue(episode.waitForExistence(timeout: 10))
+        focus(episode, by: .down)
+        remote.press(.select, forDuration: 1)
+        let choose = app.buttons["Choose Source"]
+        XCTAssertTrue(choose.waitForExistence(timeout: 5))
+        focus(choose, by: .up)
+        remote.press(.select)
         let release = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Lioness ")).firstMatch
-        XCTAssertTrue(release.waitForExistence(timeout: 10))
-        focus(release, by: .down)
-        let releaseTitle = release.label
-        let episode = try XCTUnwrap(releaseTitle.firstMatch(of: /\b([0-9]+)x([0-9]+)\b/))
-        let seasonNumber = try XCTUnwrap(Int(episode.1))
-        let episodeNumber = try XCTUnwrap(Int(episode.2))
-        remote.press(.select)
-        XCTAssertTrue(app.staticTexts["Lioness"].waitForExistence(timeout: 25))
-        XCTAssertTrue(app.buttons["All episodes"].waitForExistence(timeout: 20))
-        let first = app.buttons.matching(NSPredicate(format: "label MATCHES %@", "S[0-9]+ · E[0-9]+ · .*")).firstMatch
-        XCTAssertTrue(first.waitForExistence(timeout: 10))
-        focus(first, by: .down)
-        remote.press(.up)
-        let season = app.buttons[seasonNumber == 0 ? "Specials" : "Season \(seasonNumber)"]
-        for _ in 0..<8 where !season.hasFocus { remote.press(.left) }
-        focus(season, by: .right, attempts: 10)
-        remote.press(.select)
-        let prefix = "S\(seasonNumber) · E\(episodeNumber) · "
-        let selectedEpisode = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
-        XCTAssertTrue(selectedEpisode.waitForExistence(timeout: 10))
-        focus(selectedEpisode, by: .down)
-        remote.press(.select)
-        XCTAssertTrue(app.buttons[releaseTitle].waitForExistence(timeout: 10))
-        remote.press(.menu)
+        XCTAssertTrue(release.waitForExistence(timeout: 25))
         remote.press(.menu)
         remote.press(.menu)
         openFeeds()
