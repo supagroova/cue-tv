@@ -38,16 +38,22 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
     }
 
     @MainActor func testBackDuringSourceLookupNeverStartsPlayback() throws {
-        try movieJourney(library: false, abandonLookup: true)
+        try movieJourney(library: false, leaveLookup: .back)
     }
+
+    @MainActor func testHomeDuringSourceLookupNeverStartsPlayback() throws {
+        try movieJourney(library: false, leaveLookup: .home)
+    }
+
+    private enum LookupExit { case back, home }
 
     @MainActor private func movieJourney(library: Bool, browseLibrary: Bool = false, watched: Bool = false,
                                          multiple: Bool = false, outcome: (title: String, message: String?)? = nil,
-                                         partialProvider: Bool = false, abandonLookup: Bool = false) throws {
+                                         partialProvider: Bool = false, leaveLookup: LookupExit? = nil) throws {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment["CUE_JOURNEY_FIXTURE"] = "1"
-        if abandonLookup { app.launchEnvironment["CUE_JOURNEY_FIXTURE_PORT"] = "42533" }
+        if leaveLookup != nil { app.launchEnvironment["CUE_JOURNEY_FIXTURE_PORT"] = "42533" }
         if multiple { app.launchEnvironment["CUE_JOURNEY_FIXTURE_PORT"] = "42529" }
         if outcome != nil || partialProvider { app.launchEnvironment["CUE_JOURNEY_FIXTURE_PORT"] = "42531" }
         if partialProvider { app.launchEnvironment["CUE_JOURNEY_PARTIAL_PROVIDER"] = "1" }
@@ -137,9 +143,20 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
         for _ in 0..<8 where !choose.hasFocus { XCUIRemote.shared.press(.down) }
         XCTAssertTrue(choose.hasFocus)
         XCUIRemote.shared.press(.select)
-        if abandonLookup {
+        if let leaveLookup {
             XCTAssertTrue(app.staticTexts["Finding sources…"].waitForExistence(timeout: 3), app.debugDescription)
-            XCUIRemote.shared.press(.menu)
+            switch leaveLookup {
+            case .back:
+                XCUIRemote.shared.press(.menu)
+            case .home:
+                XCUIRemote.shared.press(.home)
+                let background = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                    app.state == .runningBackground || app.state == .runningBackgroundSuspended
+                }, object: nil)
+                wait(for: [background], timeout: 5)
+                app.activate()
+                XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+            }
             XCTAssertTrue(choose.waitForExistence(timeout: 5), app.debugDescription)
             let playback = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 app.buttons["source-show-controls"].exists || app.staticTexts["source-playback-time"].exists

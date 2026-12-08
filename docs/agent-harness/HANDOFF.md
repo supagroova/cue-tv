@@ -1427,3 +1427,7 @@ Core now cancels the previous provider transport when a new source lookup or tit
 Back and backgrounding leave a loading source picker and ask Core to cancel that lookup. The command carries the source generation, so a delayed cancellation cannot clear a newer selection. Core clears the pending source view while keeping the title details. A backgrounded source picker also drops its automatic playback intent.
 
 All 56 Core library tests passed, including a held provider request that survived an obsolete cancellation and was dropped when its own generation was cancelled. The freshly built tvOS simulator Core passed the remote Back journey. Reopening the same film returned both fixture sources, and the fixture recorded two source lookups and zero tracker announces. The harness passed 29 tests. The background cancellation path and physical Apple TV verification remain pending.
+
+### Home during a source lookup
+
+The isolated Apple TV simulator ran the remote Back and Home journeys with the delayed owned provider. Home put Cue TV into the background. Reactivating the app returned focus to the film's source action without opening playback. Selecting the action again returned the source choices in both journeys. The fixture recorded four stream requests across the two runs and zero tracker requests. Physical Apple TV verification remains pending.
