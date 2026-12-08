@@ -1224,3 +1224,10 @@ Earlier failures at the file picker and seek-control focus are retained.
 The locked Core suite passed (`5b19d162edba478a9eb141b369470860`).
 Public subscriptions and normal app entry, personal feeds, and physical
 Apple TV validation remain pending.
+
+## Public showRSS feeds
+
+Add-ons & sources can preview, save, remove and refresh public showRSS feeds.
+The app retains bounded last-good results and uses TVmaze show/alias validation
+before matching numbered episodes to the current Core metadata. The focused
+simulator suite passed three tests including persistence and source isolation.
