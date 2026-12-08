@@ -5,6 +5,7 @@ import CoreFoundation
 /// Opt-in: scripts/fixtures/serve-addon.py supplies real Stremio protocol resources.
 nonisolated final class StandaloneJourneyTests: XCTestCase {
     @MainActor func testShowRSSReleasePlaysAndResumes() throws {
+        continueAfterFailure = false
         try journey(play: true, resume: true, relaunch: true, feed: true)
     }
     @MainActor func testBackRestoresSelectedEpisodeAndTitle() throws { try journey(play: false) }
@@ -175,6 +176,19 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
         let app = XCUIApplication()
         app.launchEnvironment["CUE_JOURNEY_FIXTURE"] = "1"
         if feed { app.launchEnvironment["CUE_JOURNEY_SHOWRSS"] = "1" }
+        func revealControls() {
+            let video = app.buttons["source-show-controls"]
+            XCTAssertTrue(video.waitForExistence(timeout: 25))
+            XCTAssertTrue(video.hasFocus)
+            XCUIRemote.shared.press(.up)
+            XCTAssertTrue(app.staticTexts["source-playback-time"].waitForExistence(timeout: 5))
+        }
+        func openPlayerOption(_ name: String) {
+            let button = app.buttons[name]
+            for _ in 0..<4 where !button.hasFocus { XCUIRemote.shared.press(.right) }
+            XCTAssertTrue(button.hasFocus)
+            XCUIRemote.shared.press(.select)
+        }
         func chooseFeedFile() {
             guard feed else { return }
             let file = app.buttons.containing(NSPredicate(format: "label ENDSWITH %@", "episode02.mp4")).firstMatch
@@ -252,12 +266,14 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
             if captureTour { captureScreen(app, named: "Tour 4 - Source selection") }
             XCUIRemote.shared.press(.select)
             chooseFeedFile()
+            revealControls()
             let clock = app.staticTexts["source-playback-time"]
             XCTAssertTrue(clock.waitForExistence(timeout: 25))
             expectation(for: NSPredicate { _, _ in clock.exists && (Int(clock.label.dropLast()) ?? 0) >= (abrupt ? 20 : (resume ? 8 : 3)) }, evaluatedWith: nil)
             waitForExpectations(timeout: abrupt ? 30 : 20)
             XCTAssertFalse(app.staticTexts["source-playback-error"].exists)
             XCTAssertEqual(clock.value as? String, "Duration: 36 seconds", "Duration must come from the selected decoded fixture")
+            openPlayerOption("Playback details")
             let diagnostics = app.descendants(matching: .any).matching(identifier: "source-diagnostics").firstMatch
             XCTAssertTrue(diagnostics.waitForExistence(timeout: 5))
             expectation(for: NSPredicate { _, _ in diagnostics.label.contains("Decoder buffer readiness: 100%") }, evaluatedWith: nil)
@@ -268,11 +284,20 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
             for privateValue in ["http", "cue-owned", "urn:btih", "episode02"] {
                 XCTAssertFalse(diagnostics.label.contains(privateValue), "Diagnostic presentation must omit source identifiers")
             }
+            XCUIRemote.shared.press(.menu)
+            XCTAssertTrue(clock.waitForExistence(timeout: 5))
+            XCUIRemote.shared.press(.menu)
+            XCTAssertTrue(app.buttons["source-show-controls"].waitForExistence(timeout: 5))
+            XCTAssertFalse(clock.exists, "The overlay must leave the video unobstructed")
             let screenshot = app.screenshot()
+            let frame = XCTAttachment(screenshot: screenshot)
+            frame.name = "Selected episode two peer playback"
+            frame.lifetime = .keepAlways
+            add(frame)
             // Owned media encode episode one blue, episode two green, and the tail-index file red.
             // Inspect decoded pixels, independently of source labels and the requested file index.
             let image = try XCTUnwrap(screenshot.image.cgImage)
-            let pixel = try XCTUnwrap(image.cropping(to: CGRect(x: image.width / 2, y: image.height / 3, width: 1, height: 1)))
+            let pixel = try XCTUnwrap(image.cropping(to: CGRect(x: image.width / 10, y: image.height / 3, width: 1, height: 1)))
             let context = try XCTUnwrap(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
                 space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue))
             context.draw(pixel, in: CGRect(x: 0, y: 0, width: 1, height: 1))
@@ -280,16 +305,16 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
             XCTAssertLessThan(rgba[0], 40, "Episode two must not show the red tail-index file")
             XCTAssertGreaterThan(rgba[1], 70, "Episode two must show its green decoded frame")
             XCTAssertLessThan(rgba[2], 40, "Episode two must not show the blue first episode")
-            let frame = XCTAttachment(screenshot: screenshot)
-            frame.name = "Selected episode two peer playback"
-            frame.lifetime = .keepAlways
-            add(frame)
+            revealControls()
             if captions {
-                XCUIRemote.shared.press(.up)
+                openPlayerOption("Audio & Subtitles")
+                XCUIRemote.shared.press(.down)
                 let english = app.buttons["Owned English"]
                 for _ in 0..<4 where !english.hasFocus { XCUIRemote.shared.press(.right) }
                 XCTAssertTrue(english.hasFocus)
                 XCUIRemote.shared.press(.select)
+                XCUIRemote.shared.press(.menu)
+                XCUIRemote.shared.press(.menu)
                 let hasCaption = NSPredicate { _, _ in ((try? self.brightVideoPixels(app)) ?? 0) > 20 }
                 expectation(for: hasCaption, evaluatedWith: nil)
                 waitForExpectations(timeout: 5)
@@ -297,17 +322,27 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
                 subtitleFrame.name = "Rendered owned subtitle"
                 subtitleFrame.lifetime = .keepAlways
                 add(subtitleFrame)
-                XCUIRemote.shared.press(.left)
+                revealControls()
+                openPlayerOption("Audio & Subtitles")
+                XCUIRemote.shared.press(.down)
                 XCTAssertTrue(app.buttons["Subtitles off"].hasFocus)
                 XCUIRemote.shared.press(.select)
+                XCUIRemote.shared.press(.menu)
+                XCUIRemote.shared.press(.menu)
                 expectation(for: NSPredicate { _, _ in (try? self.brightVideoPixels(app)) == 0 }, evaluatedWith: nil)
                 waitForExpectations(timeout: 5)
+                revealControls()
                 let positionBeforeReselect = Int(clock.label.dropLast()) ?? 0
+                openPlayerOption("Audio & Subtitles")
+                XCUIRemote.shared.press(.down)
                 XCUIRemote.shared.press(.right)
                 XCTAssertTrue(english.hasFocus)
                 XCUIRemote.shared.press(.select)
+                XCUIRemote.shared.press(.menu)
+                XCUIRemote.shared.press(.menu)
                 expectation(for: hasCaption, evaluatedWith: nil)
                 waitForExpectations(timeout: 5)
+                revealControls()
                 XCTAssertGreaterThanOrEqual(Int(clock.label.dropLast()) ?? 0, positionBeforeReselect - 1)
                 XCUIRemote.shared.press(.down)
             }
@@ -324,9 +359,7 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
                 XCUIRemote.shared.press(.select)
                 expectation(for: NSPredicate { _, _ in (Int(clock.label.dropLast()) ?? 0) >= beforeSeek + 8 }, evaluatedWith: nil)
                 waitForExpectations(timeout: 10)
-                for _ in 0..<4 where !app.buttons["Close"].hasFocus { XCUIRemote.shared.press(.down) }
             }
-            XCTAssertTrue(app.buttons["Close"].hasFocus)
             let lastVisibleSeconds = try XCTUnwrap(Int(clock.label.dropLast()))
             if abrupt {
                 let namespace = try XCTUnwrap(app.launchEnvironment["CUE_JOURNEY_STORAGE"])
@@ -344,7 +377,8 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
                 XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
                 XCTAssertFalse(app.otherElements["vlc-video-surface"].exists, "Returning from Home must not restart playback automatically")
             } else {
-                XCUIRemote.shared.press(captions ? .menu : .select)
+                XCUIRemote.shared.press(.menu)
+                XCUIRemote.shared.press(.menu)
             }
             if !abrupt {
                 XCTAssertTrue(source.waitForExistence(timeout: 5))
@@ -384,6 +418,7 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
                 XCTAssertTrue(resumeButton.hasFocus)
                 XCUIRemote.shared.press(.select)
                 chooseFeedFile()
+                revealControls()
                 XCTAssertTrue(clock.waitForExistence(timeout: 25))
                 expectation(for: NSPredicate { _, _ in clock.exists && (Int(clock.label.dropLast()) ?? 0) >= savedSeconds - 1 }, evaluatedWith: nil)
                 waitForExpectations(timeout: 5)
@@ -392,6 +427,7 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
                     print("CUE_RESUME_MEASUREMENT last=\(lastVisibleSeconds) restored=\(savedSeconds) resumed=\(resumedSeconds)")
                 }
                 XCTAssertFalse(app.staticTexts["source-accounting-error"].exists)
+                XCUIRemote.shared.press(.menu)
                 XCUIRemote.shared.press(.menu)
                 XCTAssertTrue(source.waitForExistence(timeout: 5))
                 expectation(for: NSPredicate { _, _ in source.hasFocus }, evaluatedWith: nil)
@@ -403,11 +439,13 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
                 XCTAssertTrue(restart.hasFocus)
                 XCUIRemote.shared.press(.select)
                 chooseFeedFile()
+                revealControls()
                 XCTAssertTrue(clock.waitForExistence(timeout: 25))
                 expectation(for: NSPredicate { _, _ in clock.exists && (Int(clock.label.dropLast()) ?? 0) >= 1 }, evaluatedWith: nil)
                 waitForExpectations(timeout: 5)
                 XCTAssertLessThan(try XCTUnwrap(Int(clock.label.dropLast())), 5, "Restart must decode from the beginning, not the saved position")
                 XCTAssertFalse(app.staticTexts["source-accounting-error"].exists)
+                XCUIRemote.shared.press(.menu)
                 XCUIRemote.shared.press(.menu)
                 XCTAssertTrue(source.waitForExistence(timeout: 5))
                 expectation(for: NSPredicate { _, _ in source.hasFocus }, evaluatedWith: nil)
