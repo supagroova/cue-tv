@@ -103,11 +103,12 @@ class Handler(BaseHTTPRequestHandler):
                 films.extend([
                     {"id": "cue-owned-failed-film", "name": "Unavailable film", "type": "movie"},
                     {"id": "cue-owned-unsupported-film", "name": "Unsupported film", "type": "movie"},
+                    {"id": "cue-owned-later-film", "name": "Later source film", "type": "movie"},
                 ])
             body = {"metas": films}
         elif path.startswith("/meta/movie/") and path.endswith("film.json"):
             films = {"cue-owned-film": "Owned film", "cue-owned-failed-film": "Unavailable film",
-                     "cue-owned-unsupported-film": "Unsupported film"}
+                     "cue-owned-unsupported-film": "Unsupported film", "cue-owned-later-film": "Later source film"}
             identity = path.rsplit("/", 1)[1][:-5]
             if identity not in films:
                 self.send_error(404)
@@ -119,6 +120,12 @@ class Handler(BaseHTTPRequestHandler):
             return
         elif path == "/stream/movie/cue-owned-unsupported-film.json":
             body = {"streams": [{"name": "Owned external source", "externalUrl": "https://example.invalid/fixture"}]}
+        elif path == "/stream/movie/cue-owned-later-film.json":
+            streams = [{"name": f"Unsupported fixture {index}", "externalUrl": f"https://example.invalid/{index}"}
+                       for index in range(24)]
+            streams.append({"name": "Owned playable source on page two", "infoHash": INFO_HASH, "fileIdx": 0,
+                            "sources": [f"tracker:http://127.0.0.1:{self.server.server_port}/announce"]})
+            body = {"streams": streams}
         elif path == "/stream/movie/cue-owned-film.json":
             tracker = f"tracker:http://127.0.0.1:{self.server.server_port}/announce"
             films = [{"name": "Owned film peer fixture", "infoHash": INFO_HASH, "fileIdx": 0, "sources": [tracker]}]

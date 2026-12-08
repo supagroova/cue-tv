@@ -1397,3 +1397,7 @@ The owned simulator installed a custom loopback add-on from an unmatched Season 
 ### Provider failure and unsupported sources
 
 The isolated simulator confirmed that a provider HTTP 503 produces Sources unavailable, and an external-only stream produces These sources use unsupported formats. Both focus Retry sources, keep the player closed, and avoid using the completed-empty message. Xcode result: Test-SittingRoomTV-2026.12.08_20-47-15-+0100.xcresult. The harness passed 29 tests. GitHub CI and physical Apple TV verification remain pending.
+
+### A playable source beyond the first page
+
+Source paging controls appear above the list. More sources is a preferred focus target when the visible page has no playable candidates. The owned film fixture returned 24 unsupported entries followed by one supported torrent. The isolated simulator verified that the first page avoided a false miss, the remote could open the second page, and playback remained closed until a source was selected. Xcode result: Test-SittingRoomTV-2026.12.08_20-50-44-+0100.xcresult. GitHub CI and physical Apple TV verification remain pending.
