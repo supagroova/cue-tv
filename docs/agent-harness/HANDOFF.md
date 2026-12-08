@@ -1191,3 +1191,20 @@ CoreService six tests + add-on navigation test passed
 (`b65dce14bc824aeab494e1c834b164cc`). The final binary is installed in the normal
 simulator with the original account intact. Its Refresh add-ons action visibly
 completed successfully without reauthentication. Harness29 and diff checks pass.
+
+## showRSS planning — 2026-12-07
+
+The [implementation plan](../standalone-tvos/SHOWRSS-IMPLEMENTATION-PLAN.md)
+records the public-feed sample and starts with a bounded parser and episode
+matcher. Prove the Core source-to-player handoff with an owned simulator
+fixture before adding the feed manager. Personal feed compatibility and
+physical Apple TV playback remain pending.
+
+## showRSS import and matching
+
+The public feed parser and numbered-episode matcher are in the first showRSS
+branch. Focused tvOS simulator tests passed (`6f152ee6ae2445c8a456adebd7d9881b`).
+The parser accepted five releases from a curl-fetched Lioness feed and
+matched one to S03E08 (`d40f064404654abc8ae8b5884cbc23fc`). The application's
+URLSession transport timed out in the Mac command-line probe. Live tvOS
+transport, Core admission, playback and the feed manager are pending.
