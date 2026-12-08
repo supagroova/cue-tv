@@ -35,7 +35,8 @@ import CueCore
             .fullScreenCover(isPresented: $showingPlaybackLab) { PlaybackLabView() }
             .fullScreenCover(isPresented: $showingHTTPSFixture) {
                 let port = ProcessInfo.processInfo.environment["CUE_HTTPS_TEST_UNTRUSTED"] == "1" ? 42426 : 42425
-                SourcePlaybackView(request: .https(CoreHTTPSRequest(metaId: "owned-fixture", videoId: "owned-fixture", kind: "movie", url: "https://127.0.0.1:\(port)/episode01.mp4")))
+                let query = ProcessInfo.processInfo.environment["CUE_HTTPS_TEST_STALL"] == "1" ? "?stall" : ""
+                SourcePlaybackView(request: .https(CoreHTTPSRequest(metaId: "owned-fixture", videoId: "owned-fixture", kind: "movie", url: "https://127.0.0.1:\(port)/episode01.mp4\(query)")))
             }
             #endif
             .preferredColorScheme(.dark)

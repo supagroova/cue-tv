@@ -1297,3 +1297,9 @@ The tvOS 26.5 owned fixture played from its sole source without another Select p
 Playback now resumes automatically after a source is selected. Start from Beginning is in the transport controls and seeks to zero in the existing player. The Home Continue Watching shelf remains available.
 
 The tvOS 26.5 direct Home and manual showRSS source simulator journeys verified automatic resume after relaunch. The manual source journey also verified restart from the transport controls. The 29 harness tests passed.
+
+## Buffering test pattern
+
+The player displays silent broadcast-style colour bars when preparing video or after displayed frames stall. VLC's displayed-picture count drives the transition when available, with clock progress as a fallback. The pattern clears when frames return. Pause, ordinary completion and error screens keep their existing behavior.
+
+The opt-in HTTPS simulator fixture held back part of a 36-second owned clip. On tvOS 26.5, the test captured the pattern during the stall and verified that it cleared when playback advanced. The owned showRSS playback and resume journey and the 29 harness tests passed.

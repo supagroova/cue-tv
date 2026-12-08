@@ -46,6 +46,37 @@ nonisolated final class HTTPSPlaybackTests: XCTestCase {
         XCTAssertTrue(app.buttons["Sign in to Stremio"].waitForExistence(timeout: 5))
         XCTAssertFalse(clock.exists)
     }
+    @MainActor func testBufferingPatternReturnsDuringNetworkStallAndClears() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment["CUE_HTTPS_TEST_FIXTURE"] = "1"
+        app.launchEnvironment["CUE_HTTPS_TEST_STALL"] = "1"
+        app.launch()
+        defer { app.terminate() }
+        let controls = app.buttons["source-show-controls"]
+        XCTAssertTrue(controls.waitForExistence(timeout: 10))
+        XCUIRemote.shared.press(.up)
+        let clock = app.staticTexts["source-playback-time"]
+        let buffering = app.staticTexts["source-buffering"]
+        expectation(for: NSPredicate { _, _ in
+            clock.exists && (clock.playbackSeconds ?? 0) >= 1 && !buffering.exists
+        }, evaluatedWith: nil)
+        waitForExpectations(timeout: 12)
+
+        XCTAssertTrue(buffering.waitForExistence(timeout: 18))
+        XCTAssertEqual(buffering.label, "Buffering video…")
+        let heldPosition = clock.playbackSeconds ?? 0
+        let frame = XCTAttachment(screenshot: app.screenshot())
+        frame.name = "Broadcast test pattern during a network stall"
+        frame.lifetime = .keepAlways
+        add(frame)
+        expectation(for: NSPredicate { _, _ in
+            !buffering.exists && clock.exists && (clock.playbackSeconds ?? 0) > heldPosition
+        }, evaluatedWith: nil)
+        waitForExpectations(timeout: 22)
+        XCTAssertFalse(app.staticTexts["source-playback-error"].exists)
+    }
+
     @MainActor func testUntrustedHTTPSCannotStartPlayback() throws {
         let app = XCUIApplication()
         app.launchEnvironment["CUE_HTTPS_TEST_FIXTURE"] = "1"
