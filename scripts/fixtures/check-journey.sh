@@ -58,7 +58,7 @@ case "$journey_test" in
     ;;
 esac
 case "$journey_test" in
-  ShowRSSDirectPlaybackTests|ShowRSSDirectPlaybackTests/testInstallSourceAndPlayTheSameEpisode|StandaloneJourneyTests|StandaloneJourneyTests/testProviderFailureOffersRetry|StandaloneJourneyTests/testUnsupportedSourcesHaveTheirOwnExplanation|StandaloneJourneyTests/testPlayableSourceOnLaterPageDoesNotShowAMiss)
+  ShowRSSDirectPlaybackTests|ShowRSSDirectPlaybackTests/testInstallSourceAndPlayTheSameEpisode|StandaloneJourneyTests|StandaloneJourneyTests/testProviderFailureOffersRetry|StandaloneJourneyTests/testUnsupportedSourcesHaveTheirOwnExplanation|StandaloneJourneyTests/testPlayableSourceOnLaterPageDoesNotShowAMiss|StandaloneJourneyTests/testPlayableProviderSurvivesAnotherProviderFailure)
     python3 scripts/fixtures/serve-addon.py --port 42531 --source-outcomes --fixture-manifest "$journey_dir/manifest.json" &
     recovery_pid=$!
     wait_for_addon 42531 "$recovery_pid"

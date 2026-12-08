@@ -1401,3 +1401,7 @@ The isolated simulator confirmed that a provider HTTP 503 produces Sources unava
 ### A playable source beyond the first page
 
 Source paging controls appear above the list. More sources is a preferred focus target when the visible page has no playable candidates. The owned film fixture returned 24 unsupported entries followed by one supported torrent. The isolated simulator verified that the first page avoided a false miss, the remote could open the second page, and playback remained closed until a source was selected. Xcode result: Test-SittingRoomTV-2026.12.08_20-50-44-+0100.xcresult. GitHub CI and physical Apple TV verification remain pending.
+
+### One provider fails while another can play
+
+The owned fixture installed two distinct providers for the same film. One returned HTTP 503 and the other returned a compatible torrent. The isolated simulator advanced playback and restored focus to Play on Back. The fixture recorded two source lookups and two tracker announces. Xcode result: Test-SittingRoomTV-2026.12.08_20-57-04-+0100.xcresult. GitHub CI and physical Apple TV verification remain pending.
