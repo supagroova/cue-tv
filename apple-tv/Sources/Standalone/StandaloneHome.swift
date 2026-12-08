@@ -776,7 +776,8 @@ struct StandaloneHome: View {
                                     !matchingReleases(state, videoID: $0.element.id).isEmpty
                                 }
                                 let filterChoice = episodeFilter.flatMap { $0.title == details.id ? $0.all : nil }
-                                let showAll = filterChoice ?? matchingRows.isEmpty
+                                let titleHasFeed = details.kind == "series" && showRSS.shows.contains { $0.series.imdb == details.id }
+                                let showAll = filterChoice ?? (!titleHasFeed && matchingRows.isEmpty)
                                 let visibleRows = showAll ? episodeRows : matchingRows
                                 if details.status == .ready, details.kind == "series",
                                    let first = episodeRows.first {
@@ -817,7 +818,7 @@ struct StandaloneHome: View {
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .focusSection()
                                 }
-                                if details.kind == "series", !matchingRows.isEmpty || filterChoice != nil {
+                                if details.kind == "series", titleHasFeed || !matchingRows.isEmpty || filterChoice != nil {
                                     Button(showAll ? "Episodes with sources" : "All episodes") {
                                         episodeFilter = (details.id, !showAll)
                                     }
@@ -825,7 +826,11 @@ struct StandaloneHome: View {
                                     .focused($focusedRow, equals: .episodeFilter)
                                 }
                                 if !showAll && matchingRows.isEmpty {
-                                    Text("No matched episodes here. Try another season or show all episodes.")
+                                    if details.videoOffset > 0 || details.videoOffset + details.videos.count < details.videoTotal {
+                                        Text("No matched episodes on this page. Try another page or show all episodes.")
+                                    } else {
+                                        Text("No matched episodes here. Try another season or show all episodes.")
+                                    }
                                 }
                                 VStack(alignment: .leading, spacing: 18) {
                                     if !details.videos.isEmpty {
