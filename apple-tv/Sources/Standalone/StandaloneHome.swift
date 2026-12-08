@@ -186,6 +186,7 @@ struct StandaloneHome: View {
         screen == .catalogs && pendingEpisode == nil ? nil : { goBack() }
     }
     private func goBack() {
+        cancelSourceLookup()
         episodeTask?.cancel()
         retryingSources?.cancel()
         switch screen {
@@ -626,14 +627,32 @@ struct StandaloneHome: View {
         rememberedRows[.details] = .video(video.id)
         if autoplay, let season = video.season, let episode = video.episode,
            let entry = showRSS.feedEpisodes.first(where: { $0.id == "\(details.id):\(season):\(episode)" }) {
+            cancelSourceLookup()
             startEpisode(entry, revision: revision, chooseSource: false, expectedVideoID: video.id, visibleVideoIndex: index)
             return
         }
-        Task {
-            if await model.perform(expectedRevision: revision, { try await $0.loadSources(videoIndex: index, expectedRevision: $1) }) {
-                openSources(for: video.id, from: revision, autoplay: autoplay)
+        lookupSources(videoID: video.id, index: index, revision: revision, autoplay: autoplay)
+    }
+
+    @State private var sourceLookup: Task<Void, Never>?
+
+    private func lookupSources(videoID: String, index: Int?, revision: UInt64, autoplay: Bool = true) {
+        sourceLookup?.cancel()
+        sourceLookup = Task {
+            guard !Task.isCancelled else { return }
+            let admitted = await model.perform(expectedRevision: revision) {
+                try await $0.loadSources(videoIndex: index, expectedRevision: $1)
             }
+            guard !Task.isCancelled else { return }
+            sourceLookup = nil
+            guard admitted, screen == .details, scenePhase == .active else { return }
+            openSources(for: videoID, from: revision, autoplay: autoplay)
         }
+    }
+
+    private func cancelSourceLookup() {
+        sourceLookup?.cancel()
+        sourceLookup = nil
     }
 
     private var browsingScreen: some View {
@@ -889,11 +908,7 @@ struct StandaloneHome: View {
                                         }
                                         Button(action) {
                                             rememberedRows[.details] = .movie(details.id)
-                                            Task {
-                                                if await model.perform(expectedRevision: state.revision, { try await $0.loadSources(videoIndex: nil, expectedRevision: $1) }) {
-                                                    openSources(for: details.id, from: state.revision)
-                                                }
-                                            }
+                                            lookupSources(videoID: details.id, index: nil, revision: state.revision)
                                         }
                                         .accessibilityIdentifier("film-primary-play")
                                         .focused($focusedRow, equals: .movie(details.id))
@@ -1076,14 +1091,17 @@ struct StandaloneHome: View {
         }
         .onExitCommand(perform: backAction)
         .onDisappear {
+            cancelSourceLookup()
             episodeTask?.cancel()
             retryingSources?.cancel()
         }
         .onChange(of: model.snapshot?.session) { _, _ in
             checkedAvailability.removeAll()
+            cancelSourceLookup()
             retryingSources?.cancel()
         }
         .onChange(of: screen) { _, next in
+            if next != .details { cancelSourceLookup() }
             if next != .sources { retryingSources?.cancel() }
         }
         .onChange(of: model.snapshot?.model?.addonSequence) { _, _ in checkedAvailability.removeAll() }
@@ -1143,7 +1161,13 @@ struct StandaloneHome: View {
                 onClose: { showSignIn = false; screen = .catalogs; restart = UUID() },
                 onSuccess: { showSignIn = false; screen = .catalogs; restart = UUID() })
         }
-        .task(id: scenePhase) { if scenePhase == .active { await showRSS.refresh(dueOnly: true) } }
+        .task(id: scenePhase) {
+            if scenePhase == .active { await showRSS.refresh(dueOnly: true) }
+            else {
+                cancelSourceLookup()
+                retryingSources?.cancel()
+            }
+        }
         .fullScreenCover(item: $selectedSource, onDismiss: {
             if returnToDetailsAfterPlayback, screen == .sources { goBack() }
             returnToDetailsAfterPlayback = false

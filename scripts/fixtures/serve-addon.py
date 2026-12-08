@@ -3,6 +3,7 @@
 import argparse
 import json
 import threading
+import time
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote, urlsplit
@@ -140,6 +141,8 @@ class Handler(BaseHTTPRequestHandler):
                             "sources": [f"tracker:http://127.0.0.1:{self.server.server_port}/announce"]})
             body = {"streams": streams}
         elif path == "/stream/movie/cue-owned-film.json":
+            if self.server.delay_film_sources:
+                time.sleep(4)
             tracker = f"tracker:http://127.0.0.1:{self.server.server_port}/announce"
             films = [{"name": "Owned film peer fixture", "infoHash": INFO_HASH, "fileIdx": 0, "sources": [tracker]}]
             if self.server.multiple_film_sources:
@@ -185,6 +188,7 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=42427)
     parser.add_argument("--multiple-film-sources", action="store_true")
     parser.add_argument("--source-outcomes", action="store_true")
+    parser.add_argument("--delay-film-sources", action="store_true")
     args = parser.parse_args()
     if args.fixture_manifest:
         INFO_HASH = json.loads(args.fixture_manifest.read_text())["infoHash"]
@@ -193,4 +197,5 @@ if __name__ == "__main__":
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     server.multiple_film_sources = args.multiple_film_sources
     server.source_outcomes = args.source_outcomes
+    server.delay_film_sources = args.delay_film_sources
     server.serve_forever()
