@@ -222,3 +222,67 @@ pub(crate) fn prepare_https(
         https: crate::playback_source::https(stream)?,
     })
 }
+
+/// Identifies a feed release selected for the episode currently displayed by Core.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FeedTorrent {
+    pub version: u32,
+    pub revision: u64,
+    pub meta_id: String,
+    pub video_id: String,
+    pub magnet: String,
+}
+
+pub(crate) fn prepare_feed(
+    model: &MetaDetails,
+    source: FeedTorrent,
+) -> Result<(stremio_core::models::player::Selected, crate::playback_source::PreparedTorrent), &'static str> {
+    if source.version != 1 || source.magnet.len() > 16384 {
+        return Err("invalid_source");
+    }
+    let selected = model.selected.as_ref().ok_or("invalid_source")?;
+    let video = selected.stream_path.as_ref().ok_or("invalid_source")?;
+    if selected.meta_path.id != source.meta_id
+        || selected.meta_path.r#type != "series"
+        || video.id != source.video_id
+        || video.r#type != "series"
+        || video.resource != "stream"
+    {
+        return Err("stale_sources");
+    }
+    let meta = model.meta_items.iter().find(|page| {
+        page.request.path == selected.meta_path
+            && page.content.as_ref().and_then(|content| content.ready()).is_some_and(|meta| {
+                meta.preview.id == source.meta_id && meta.preview.r#type == "series"
+                    && meta.videos.iter().any(|entry| entry.id == source.video_id)
+            })
+    }).ok_or("invalid_source")?;
+    let url = reqwest::Url::parse(&source.magnet).map_err(|_| "invalid_magnet")?;
+    if url.scheme() != "magnet" || url.host_str().is_some() || !url.path().is_empty()
+        || url.fragment().is_some() || url.query_pairs().any(|(key, _)| !matches!(key.as_ref(), "xt" | "dn" | "tr"))
+        || url.query_pairs().filter(|(key, _)| key == "xt").count() != 1
+    {
+        return Err("invalid_magnet");
+    }
+    let stream = serde_json::from_value(serde_json::json!({"url": url.as_str()}))
+        .map_err(|_| "invalid_source")?;
+    let torrent = crate::playback_source::torrent(&stream)?;
+    // Player uses the resource path for video identity. It drops fetch effects.
+    let mut stream_request = meta.request.clone();
+    stream_request.path = video.clone();
+    let selection = stremio_core::models::player::Selected {
+        stream,
+        stream_request: Some(stream_request),
+        meta_request: Some(meta.request.clone()),
+        subtitles_path: None,
+    };
+    Ok((selection, crate::playback_source::PreparedTorrent {
+        playback_token: 0,
+        subtitles: vec![],
+        meta_id: source.meta_id,
+        video_id: source.video_id,
+        kind: "series".into(),
+        torrent,
+    }))
+}

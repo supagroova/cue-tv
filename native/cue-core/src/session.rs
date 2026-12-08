@@ -180,6 +180,10 @@ enum Command {
         u64,
         oneshot::Sender<Result<crate::playback_source::PreparedTorrent, &'static str>>,
     ),
+    PrepareFeedTorrent(
+        crate::sources::FeedTorrent,
+        oneshot::Sender<Result<crate::playback_source::PreparedTorrent, &'static str>>,
+    ),
     PrepareHttps(
         usize,
         u64,
@@ -615,6 +619,16 @@ impl CoreSession {
             .map_err(|_| "session_unavailable")?;
         ack.await.map_err(|_| "session_stopped")?
     }
+    pub async fn prepare_feed_torrent(
+        &self,
+        source: crate::sources::FeedTorrent,
+    ) -> Result<crate::playback_source::PreparedTorrent, &'static str> {
+        let (reply, ack) = oneshot::channel();
+        self.commands
+            .try_send(Command::PrepareFeedTorrent(source, reply))
+            .map_err(|_| "session_unavailable")?;
+        ack.await.map_err(|_| "session_stopped")?
+    }
     /// Consumes one prepared selection for the native Player owner. This does not
     /// start transfer or acknowledge playback/checkpoint success.
     pub async fn claim_playback(
@@ -845,9 +859,16 @@ fn retain_playback(
     index: usize,
     source_generation: u64,
 ) -> Result<u64, &'static str> {
+    retain_selection(pending, crate::sources::player_selection(details, index)?, source_generation)
+}
+
+fn retain_selection(
+    pending: &mut Option<PendingPlayback>,
+    selection: stremio_core::models::player::Selected,
+    source_generation: u64,
+) -> Result<u64, &'static str> {
     use std::sync::atomic::{AtomicU64, Ordering};
     static NEXT_PLAYBACK: AtomicU64 = AtomicU64::new(1);
-    let selection = crate::sources::player_selection(details, index)?;
     let token = NEXT_PLAYBACK
         .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
         .map_err(|_| "playback_limit")?;
@@ -1934,6 +1955,20 @@ async fn run(
                             index,
                             source_generation,
                         )?;
+                        Ok(request)
+                    })
+                };
+                let _ = reply.send(result);
+                continue;
+            }
+            Command::PrepareFeedTorrent(source, reply) => {
+                let result = if source.revision != revision {
+                    Err("stale_sources")
+                } else if playback.is_some() {
+                    Err("playback_busy")
+                } else {
+                    crate::sources::prepare_feed(&details, source).and_then(|(selection, mut request)| {
+                        request.playback_token = retain_selection(&mut pending_playback, selection, source_generation)?;
                         Ok(request)
                     })
                 };

@@ -31,6 +31,7 @@ struct SourcePlaybackView: View {
     @State private var resumePending = false
     @State private var closing = false
     @FocusState private var closeFocused: Bool
+    @FocusState private var focusedFile: Int?
 
     var body: some View {
         VStack(spacing: 24) {
@@ -100,14 +101,14 @@ struct SourcePlaybackView: View {
                         ForEach(files.files ?? [], id: \.index) { file in
                             Button { Task { await model.select(fileIndex: file.index) } } label: {
                                 Text(file.path).lineLimit(2)
-                            }.disabled(file.padding || file.bytes == 0)
+                            }.disabled(file.padding || file.bytes == 0).focused($focusedFile, equals: file.index)
                         }
                         HStack {
                             if let offset = files.offset, offset > 0 { Button("Previous files") { Task { await model.showFiles(offset: max(0, offset - 24)) } } }
                             if let offset = files.offset, let total = files.total, offset + 24 < total { Button("More files") { Task { await model.showFiles(offset: offset + 24) } } }
                         }
                     }
-                }
+                }.focusSection()
             } else { ProgressView("Preparing video…") }
             if let diagnostic = model.diagnostics {
                 VStack(spacing: 4) {
@@ -162,8 +163,12 @@ struct SourcePlaybackView: View {
             guard model.playbackURL != nil, let discoverSubtitles else { return }
             await subtitles.discover(using: discoverSubtitles)
         }
-        .onChange(of: model.coordinator.state) { _, state in
+        .onChange(of: model.coordinator.state) { previous, state in
             if case .failed = state { controller.stop() }
+            if state == .choosingFile {
+                focusedFile = model.files?.files?.first(where: { !$0.padding && $0.bytes > 0 })?.index
+            }
+            if previous == .choosingFile && state == .buffering { closeFocused = true }
         }
         .onChange(of: accounting?.failed) { _, failed in if failed == true { accountingFailed() } }
         .onExitCommand { stopAndClose() }

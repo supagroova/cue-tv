@@ -8,6 +8,7 @@ import CoreFoundation
 /// Installs an owned HTTP add-on through the real Core; never substitutes a UI snapshot.
 struct JourneyFixtureView: View {
     @State private var model: StandaloneModel?
+    @State private var feedSources: [String: [String: [ShowRSSRelease]]] = [:]
     @State private var failed = false
     @State private var cleared = false
     #if targetEnvironment(simulator)
@@ -16,7 +17,7 @@ struct JourneyFixtureView: View {
     var body: some View {
         Group {
             if cleared { Text("Journey storage cleared") }
-            else if let model { StandaloneHome(model: model) }
+            else if let model { StandaloneHome(model: model, feedSources: feedSources) }
             else if failed { Text("Journey fixture could not start") }
             else { ProgressView("Installing owned fixture…") }
         }
@@ -48,6 +49,13 @@ struct JourneyFixtureView: View {
                     #endif
                     service = NativeCoreService(persistence: try await storage.prepare())
                 } else { service = NativeCoreService() }
+                if environment["CUE_JOURNEY_SHOWRSS"] == "1" {
+                    let url = URL(string: "http://127.0.0.1:42427/showrss-fixture.rss")!
+                    let (data, _) = try await URLSession.shared.data(from: url)
+                    feedSources["cue-owned-2"] = ShowRSSEpisodeMatcher.candidates(try ShowRSSFeed.parse(data), externalID: 42, videos: [
+                        .init(id: "cue-owned-2:2:2", season: 2, episode: 2)
+                    ])
+                }
                 owner = service
                 try await service.start()
                 try await service.loadAddon("http://127.0.0.1:42427/manifest.json")
