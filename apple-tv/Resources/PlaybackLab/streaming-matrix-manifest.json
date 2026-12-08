@@ -1,6 +1,7 @@
 {
   "permission": "Project-owned synthetic colors, tones and subtitle text.",
   "generator": "scripts/fixtures/generate-streaming-matrix.py",
+  "ffmpeg": "ffmpeg version 7.1 Copyright (c) 2000-2024 the FFmpeg developers",
   "fixtures": [
     {
       "filename": "episode01.mkv",
@@ -29,11 +30,11 @@
     },
     {
       "filename": "hevc-tracks.mkv",
-      "bytes": 294322,
-      "sha256": "c0abcae027bf945a4948f019a34bf9fcf486f5ea39c916e3a34ce20a98b3cba5",
+      "bytes": 880013,
+      "sha256": "9b86a9f94cd61d41b636ebaaea28cd5a5aa6f55b936fa1c850fb745ecf1519ac",
       "torrent": "hevc-mkv.torrent",
-      "info_hash": "8a2378f87c5920a0d25010ace166b0fa035acf97",
-      "duration_seconds": 12.021,
+      "info_hash": "c0f236a4abbb2ee17447d2ea25931c15b695157d",
+      "duration_seconds": 36.021,
       "streams": [
         {
           "codec_type": "video",
@@ -69,11 +70,11 @@
     },
     {
       "filename": "hevc-tracks.mp4",
-      "bytes": 295954,
-      "sha256": "053895f5101598b291b4eab01cc631904a2a55c458cf677c00d509512f689254",
+      "bytes": 883555,
+      "sha256": "3d835829147c689a605e0dc7bb51d08a0a3e4d20ffc6da239139e81075c5b61d",
       "torrent": "hevc-mp4.torrent",
-      "info_hash": "b0e64d439e903b28c0a6ef062d3673a8e5ea7c2e",
-      "duration_seconds": 12.0315,
+      "info_hash": "ac3a3e716f8b16577fcc344adf0f511f589c3826",
+      "duration_seconds": 36.0315,
       "streams": [
         {
           "codec_type": "video",
@@ -99,6 +100,5 @@
         }
       ]
     }
-  ],
-  "ffmpeg": "ffmpeg version 7.1 Copyright (c) 2000-2024 the FFmpeg developers"
+  ]
 }
