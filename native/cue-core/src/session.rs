@@ -2029,7 +2029,9 @@ async fn run(
                 continue;
             }
             Command::PrepareFeedTorrent(source, reply) => {
-                let result = if source.revision != revision {
+                let current = source.source_generation
+                    .map_or(source.revision == revision, |expected| expected == source_generation);
+                let result = if !current {
                     Err("stale_sources")
                 } else if playback.is_some() {
                     Err("playback_busy")

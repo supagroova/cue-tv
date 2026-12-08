@@ -238,6 +238,7 @@ pub(crate) fn prepare_https(
 pub struct FeedTorrent {
     pub version: u32,
     pub revision: u64,
+    pub source_generation: Option<u64>,
     pub meta_id: String,
     pub video_id: String,
     pub magnet: String,

@@ -339,6 +339,34 @@ nonisolated final class ShowRSSDirectPlaybackTests: XCTestCase {
         XCTAssertTrue(clock.waitForExistence(timeout: 5))
         XCTAssertGreaterThanOrEqual(clock.playbackSeconds ?? 0, 3)
         remote.press(.menu)
+        XCTAssertTrue(app.buttons["source-show-controls"].waitForExistence(timeout: 5))
         remote.press(.menu)
+
+        XCTAssertTrue(show.waitForExistence(timeout: 10), app.debugDescription)
+        for _ in 0..<8 where !show.hasFocus { remote.press(.down) }
+        XCTAssertTrue(show.hasFocus, app.debugDescription)
+        remote.press(.select)
+        XCTAssertTrue(primary.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertEqual(primary.label, "Resume")
+        for _ in 0..<8 where !primary.hasFocus { remote.press(.down) }
+        for _ in 0..<8 where !primary.hasFocus { remote.press(.up) }
+        XCTAssertTrue(primary.hasFocus, app.debugDescription)
+        remote.press(.select)
+        XCTAssertTrue(app.buttons["source-show-controls"].waitForExistence(timeout: 15), app.debugDescription)
+        remote.press(.up)
+        XCTAssertTrue(clock.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(clock.playbackSeconds ?? 0, 3)
+        XCTAssertTrue(app.staticTexts["Season 2 · Episode 2"].exists)
+        let restart = app.buttons["Start from beginning"]
+        XCTAssertTrue(restart.exists, app.debugDescription)
+        for _ in 0..<8 where !restart.hasFocus { remote.press(.right) }
+        XCTAssertTrue(restart.hasFocus, app.debugDescription)
+        remote.press(.select)
+        let restarted = NSPredicate { _, _ in
+            guard clock.exists, let seconds = clock.playbackSeconds else { return false }
+            return seconds < 3
+        }
+        expectation(for: restarted, evaluatedWith: nil)
+        waitForExpectations(timeout: 5)
     }
 }

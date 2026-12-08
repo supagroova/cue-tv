@@ -245,11 +245,23 @@ final class StandaloneModel {
         await prepareSource(expectedRevision: expectedRevision) { try await $0.prepareTorrent(index: index, expectedRevision: $1) }
     }
     func prepareFeed(_ release: ShowRSSRelease, metaID: String, videoID: String, revision: UInt64) async -> CoreTorrentRequest? {
-        await prepareSource(expectedRevision: revision) { service, revision in
-            guard let native = service as? NativeCoreService else { throw NativeCoreService.Failure.invalidRequest }
-            return try await native.prepareFeedTorrent(release, metaID: metaID, videoID: videoID, expectedRevision: revision)
+        guard let native = service as? NativeCoreService, let state = snapshot?.model,
+              state.revision == revision, state.details?.id == metaID, state.sources?.videoId == videoID,
+              let sourceGeneration = state.sourceGeneration else { return nil }
+        let token = generation
+        guard await closePlayback(), generation == token, !Task.isCancelled else { return nil }
+        do {
+            let request = try await native.prepareFeedTorrent(release, metaID: metaID, videoID: videoID,
+                expectedRevision: revision, sourceGeneration: sourceGeneration)
+            guard generation == token, !Task.isCancelled else { return nil }
+            return request
+        } catch {
+            guard generation == token, !Task.isCancelled else { return nil }
+            self.error = "This source could not be prepared. Select it again or choose another source."
+            return nil
         }
     }
+
     func selectFeedEpisode(_ entry: ShowRSSSubscriptions.Recent, revision: UInt64, expectedVideoID: String? = nil, visibleVideoIndex: Int? = nil) async -> String? {
         guard let service = service as? NativeCoreService, let episode = entry.release.episode,
               visibleVideoIndex != nil || snapshot?.model?.revision == revision else { return nil }
@@ -271,7 +283,8 @@ final class StandaloneModel {
         func selectSource(_ videoID: String, index: Int, state: CoreSnapshot.Model) async throws -> String {
             try await service.loadSources(videoIndex: index, expectedRevision: state.revision)
             let selected = try await waitForState {
-                $0.details?.id == metaID && $0.sources?.videoId == videoID
+                $0.sourceGeneration != state.sourceGeneration &&
+                    $0.details?.id == metaID && $0.sources?.videoId == videoID
             }
             snapshot = selected.snapshot
             return videoID
