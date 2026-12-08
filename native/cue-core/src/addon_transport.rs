@@ -39,15 +39,14 @@ impl AddonTransport for ContentTransport {
             .boxed();
         }
         let request = self.inner.resource(path);
-        if path.resource != "catalog" {
-            return request;
-        }
         // Capture the generation while Core constructs the effect, not when it is polled.
-        let cancellation = crate::environment::catalog_request_cancellation();
+        let cancellation = crate::environment::resource_request_cancellation(&path.resource);
         async move {
-            let cancellation = cancellation?;
+            let Some(cancellation) = cancellation? else {
+                return request.await;
+            };
             tokio::select! { biased;
-                _ = cancellation.cancelled() => Err(EnvError::Other("Catalogue request superseded".into())),
+                _ = cancellation.cancelled() => Err(EnvError::Other("Add-on request superseded".into())),
                 result = request => result,
             }
         }.boxed()

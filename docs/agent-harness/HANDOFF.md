@@ -1417,3 +1417,7 @@ Verification used the isolated tvOS simulator, the local Stremio journey fixture
 The title screen owns its initial source lookup task. It cancels the task on Back, screen exit, account session replacement and scene deactivation. A cancelled task cannot open the source picker. Once Core has admitted a lookup, a provider request already in flight can still finish.
 
 On the isolated tvOS simulator, a single-source film fixture delayed its reply for four seconds. Back restored focus to the film action, the late reply never opened playback, and the fixture recorded one stream request and zero tracker announces. The episode source picker also returned focus to the original episode and title. Both targeted journeys passed through the task verifier, and `make check` passed all 29 harness tests. GitHub CI and physical Apple TV verification remain pending.
+
+### Superseded Core stream requests
+
+Core now cancels the previous provider transport when a new source lookup or title supersedes it and when the account signs out. Stream and catalog requests use separate cancellation scopes. The Core session test held the first film's stream request open, switched titles, observed the first HTTP future being dropped, and verified the second film had its own playable source. All 55 Core library tests and 29 harness tests passed. Back and scene deactivation still cancel the app's lookup continuation. An already admitted provider transport on those paths can finish until a subsequent Core selection supersedes it. The tvOS build is pending in CI.

@@ -1118,3 +1118,97 @@ async fn ack_barrier_case(stop_during_ack: bool) {
     drop(env);
     std::fs::remove_dir_all(directory).unwrap();
 }
+
+#[tokio::test]
+async fn superseding_a_source_lookup_drops_the_old_provider_request() {
+    use futures::FutureExt;
+    use std::time::Duration;
+
+    let env = stored_pending().await;
+    env.scope(async {
+        let mut profile = NativeEnv::get_storage::<Profile>(PROFILE_STORAGE_KEY)
+            .await
+            .unwrap()
+            .unwrap();
+        profile.addons = vec![serde_json::from_value(serde_json::json!({
+            "transportUrl":"https://fixture.example.test/manifest.json",
+            "manifest":{"id":"org.cue.supersession","version":"1.0.0","name":"Owned fixture",
+            "description":"Owned fixture","types":["movie"],"resources":["catalog","meta","stream"],
+            "catalogs":[{"id":"owned","type":"movie","name":"Owned"}]}
+        })).unwrap()];
+        NativeEnv::set_storage(PROFILE_STORAGE_KEY, Some(&profile))
+            .await
+            .unwrap();
+    })
+    .await;
+
+    let started = Arc::new(tokio::sync::Notify::new());
+    let dropped = Arc::new(tokio::sync::Notify::new());
+    let (observed_start, observed_drop) = (started.clone(), dropped.clone());
+    *env.test_http_async.lock().unwrap() = Some(Arc::new(move |parts, _| {
+        let path = parts.uri.path();
+        if path.contains("/stream/movie/first") {
+            let (start, drop) = (observed_start.clone(), observed_drop.clone());
+            return async move {
+                let _guard = NotifyOnDrop(drop);
+                start.notify_one();
+                futures::future::pending().await
+            }
+            .boxed();
+        }
+        let body = if path.ends_with("/datastorePut") {
+            r#"{"result":true}"#
+        } else if path.ends_with("/datastoreGet") {
+            r#"{"result":[]}"#
+        } else if path.contains("/catalog/") {
+            r#"{"metas":[{"id":"first","type":"movie","name":"First"},{"id":"second","type":"movie","name":"Second"}]}"#
+        } else if path.contains("/meta/movie/first") {
+            r#"{"meta":{"id":"first","type":"movie","name":"First"}}"#
+        } else if path.contains("/meta/movie/second") {
+            r#"{"meta":{"id":"second","type":"movie","name":"Second"}}"#
+        } else if path.contains("/stream/movie/second") {
+            r#"{"streams":[{"url":"https://fixture.example.test/owned.mp4"}]}"#
+        } else {
+            panic!("Unexpected fixture request: {path}")
+        };
+        async move { Ok(body.as_bytes().to_vec()) }.boxed()
+    }));
+
+    let mut session = CoreSession::restore_account(env, "owner-a").await.unwrap();
+    session
+        .load_catalog(0, session.snapshot().revision)
+        .await
+        .unwrap();
+    session.settled().await.unwrap();
+    session
+        .load_details(0, session.snapshot().revision)
+        .await
+        .unwrap();
+    session.settled().await.unwrap();
+    session
+        .load_sources(None, session.snapshot().revision)
+        .await
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(3), started.notified())
+        .await
+        .unwrap();
+
+    session
+        .load_details(1, session.snapshot().revision)
+        .await
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(3), dropped.notified())
+        .await
+        .unwrap();
+    session.settled().await.unwrap();
+    session
+        .load_sources(None, session.snapshot().revision)
+        .await
+        .unwrap();
+    let snapshot = session.settled().await.unwrap();
+    let sources = snapshot.sources.unwrap();
+    assert_eq!(sources.video_id, "second");
+    assert_eq!(sources.supported_total, 1);
+    assert!(!sources.loading);
+    session.stop().await;
+}
