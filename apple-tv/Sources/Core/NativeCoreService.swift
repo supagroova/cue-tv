@@ -22,6 +22,12 @@ nonisolated struct CoreSnapshot: Decodable, Sendable {
     struct CatalogItem: Decodable, Sendable { let id: String; let name: String; let kind: String }
     struct Library: Decodable, Sendable { let items: [CatalogItem]; let offset: Int; let total: Int }
     struct Catalog: Decodable, Sendable { let status: Addon.Status; let items: [CatalogItem]; let hasMore: Bool; let offset: Int }
+    struct SeriesResume: Decodable, Sendable {
+        let metaId: String
+        let videoId: String
+        let time: UInt64
+        let duration: UInt64
+    }
     struct Video: Decodable, Sendable { let id: String; let title: String; let season: UInt32?; let episode: UInt32?; let watched: Bool? }
     struct Details: Decodable, Sendable { let watched: Bool?; let status: Addon.Status; let id: String; let kind: String; let name: String?; let description: String?; let videos: [Video]; let videoTotal: Int; let videoOffset: Int; let seasons: [UInt32]; let selectedSeason: UInt32? }
     struct Source: Decodable, Sendable {
@@ -53,6 +59,7 @@ nonisolated struct CoreSnapshot: Decodable, Sendable {
         let details: Details?
         let detailsInLibrary: Bool?
         let library: Library?
+        let continuingSeries: [SeriesResume]?
         let catalog: Catalog?
         let installedAddons: [InstalledAddon]?
         let addonSequence: UInt64?

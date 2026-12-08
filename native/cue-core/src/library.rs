@@ -20,6 +20,38 @@ pub struct View {
     pub offset: usize,
     pub total: usize,
 }
+#[derive(Clone, Debug, Serialize)]
+pub struct Resume {
+    pub meta_id: String,
+    pub video_id: String,
+    pub time: u64,
+    pub duration: u64,
+}
+
+pub fn continuing_series(library: &LibraryBucket) -> Vec<Resume> {
+    let mut entries: Vec<_> = library
+        .items
+        .values()
+        .filter_map(|item| {
+            let video_id = item.state.video_id.as_ref()?;
+            let time = item.state.time_offset;
+            let duration = item.state.duration;
+            let valid_id = |id: &str| !id.is_empty() && id.len() <= 512 && !id.chars().any(char::is_control);
+            (item.r#type == "series"
+                && (!item.removed || item.temp)
+                && time > 1
+                && time < duration
+                && valid_id(&item.id)
+                && valid_id(video_id))
+                .then_some((item, video_id, time, duration))
+        })
+        .collect();
+    entries.sort_by(|a, b| b.0.mtime.cmp(&a.0.mtime).then_with(|| a.0.id.cmp(&b.0.id)));
+    entries.into_iter().take(24).map(|(item, video_id, time, duration)| Resume {
+        meta_id: item.id.clone(), video_id: video_id.clone(), time, duration,
+    }).collect()
+}
+
 fn members(library: &LibraryBucket) -> Vec<&LibraryItem> {
     let mut items: Vec<_> = library
         .items

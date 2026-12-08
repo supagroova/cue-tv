@@ -94,6 +94,7 @@ pub struct Snapshot {
     pub sources: Option<crate::sources::View>,
     pub details_in_library: Option<bool>,
     pub library: crate::library::View,
+    pub continuing_series: Vec<crate::library::Resume>,
     pub pending_effects: usize,
     pub error: Option<&'static str>,
 }
@@ -808,6 +809,7 @@ fn snapshot(
     Snapshot {
         sync: None,
         library: crate::library::view(&ctx.library, library_offset),
+        continuing_series: crate::library::continuing_series(&ctx.library),
         details_in_library: crate::details::selected_preview(details).map(|meta| {
             ctx.library
                 .items

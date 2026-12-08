@@ -243,7 +243,7 @@ final class StandaloneModel {
             return try await native.prepareFeedTorrent(release, metaID: metaID, videoID: videoID, expectedRevision: revision)
         }
     }
-    func selectFeedEpisode(_ entry: ShowRSSSubscriptions.Recent, revision: UInt64) async -> String? {
+    func selectFeedEpisode(_ entry: ShowRSSSubscriptions.Recent, revision: UInt64, expectedVideoID: String? = nil) async -> String? {
         guard let service = service as? NativeCoreService, let episode = entry.release.episode,
               snapshot?.model?.revision == revision else { return nil }
         let token = generation
@@ -290,7 +290,9 @@ final class StandaloneModel {
                     $0.details?.id == metaID && $0.details?.selectedSeason == season && $0.details?.videoOffset == nextOffset
                 }.model
             }
-            guard let match else { throw NativeCoreService.Failure.invalidRequest }
+            guard let match, expectedVideoID == nil || expectedVideoID == match.id else {
+                throw NativeCoreService.Failure.invalidRequest
+            }
             if state.details?.videoOffset != match.offset {
                 try await service.showDetailsVideos(offset: match.offset, expectedRevision: state.revision)
                 state = try await waitForState {

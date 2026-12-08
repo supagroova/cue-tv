@@ -8,14 +8,16 @@ nonisolated final class ShowRSSDirectPlaybackTests: XCTestCase {
         app.launchEnvironment["CUE_JOURNEY_FIXTURE"] = "1"
         app.launchEnvironment["CUE_JOURNEY_SHOWRSS"] = "1"
         app.launchEnvironment["CUE_JOURNEY_DIRECT_EPISODE"] = "1"
+        app.launchEnvironment["CUE_JOURNEY_STORAGE"] = UUID().uuidString
         app.launch()
-        defer { app.terminate() }
+        defer {
+            app.terminate()
+            app.launchEnvironment["CUE_JOURNEY_CLEAR_STORAGE"] = "1"
+            app.launch()
+            _ = app.staticTexts["Journey storage cleared"].waitForExistence(timeout: 10)
+            app.terminate()
+        }
 
-        let shelf = app.buttons["Recently released · showRSS"]
-        XCTAssertTrue(shelf.waitForExistence(timeout: 20))
-        for _ in 0..<8 where !shelf.hasFocus { remote.press(.down) }
-        XCTAssertTrue(shelf.hasFocus)
-        remote.press(.select)
         let episode = app.buttons["showrss-episode-tt0000042:2:2"]
         XCTAssertTrue(episode.waitForExistence(timeout: 10))
         for _ in 0..<8 where !episode.hasFocus { remote.press(.down) }
@@ -44,5 +46,19 @@ nonisolated final class ShowRSSDirectPlaybackTests: XCTestCase {
         let restored = NSPredicate { _, _ in episode.exists && episode.hasFocus }
         expectation(for: restored, evaluatedWith: nil)
         waitForExpectations(timeout: 10)
+
+        app.terminate()
+        app.launch()
+        let resume = app.buttons["showrss-resume-tt0000042:2:2"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 20), app.debugDescription)
+        for _ in 0..<8 where !resume.hasFocus { remote.press(.down) }
+        XCTAssertTrue(resume.hasFocus)
+        remote.press(.select)
+        XCTAssertTrue(app.buttons["source-show-controls"].waitForExistence(timeout: 25))
+        remote.press(.up)
+        XCTAssertTrue(clock.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(Int(clock.label.dropLast()) ?? 0, 3)
+        remote.press(.menu)
+        remote.press(.menu)
     }
 }

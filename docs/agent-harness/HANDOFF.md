@@ -1273,3 +1273,9 @@ The tvOS 26.5 simulator passed the owned showRSS playback and resume journey via
 On the Recently released screen, Select resolves the numbered episode in Core and plays the matching feed release. Hold Select for Choose Source or All Episodes. The file picker stays available for ambiguous releases.
 
 On tvOS 26.5, `ShowRSSDirectPlaybackTests` passed the owned multi-file torrent journey with one press, decoded-frame identification and remote focus restoration. All five `ShowRSSFeedTests` passed, including wrong episode, sample, and ambiguous file cases. Physical verification remains pending.
+
+## Home and showRSS setup
+
+Home opens the feed manager directly, checks the URL automatically and returns to a playable episode shelf after the Add feed confirmation. Continue Watching uses the current Core library's saved progress for episodes still matched in showRSS.
+
+The tvOS 26.5 owned-fixture journey passed playback from Home and one-select resume after relaunch. The opt-in public-feed simulator journey exercises adding a public feed and opening its source chooser. `make check` passed 29 harness tests. Physical verification remains pending.
