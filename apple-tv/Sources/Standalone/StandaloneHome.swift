@@ -55,6 +55,8 @@ struct StandaloneHome: View {
         let request: CorePlaybackRequest
         var resumeAutomatically = false
         var episode: ShowRSSEpisodeMatcher.Number?
+        var title: String?
+        var episodeLabel: String?
     }
 
     private func startEpisode(_ entry: ShowRSSSubscriptions.Recent, revision: UInt64, chooseSource: Bool, resume: CoreSnapshot.SeriesResume? = nil) {
@@ -73,7 +75,8 @@ struct StandaloneHome: View {
                     let episode = entry.release.episode.map {
                         ShowRSSEpisodeMatcher.Number(season: $0.season, episode: $0.number)
                     }
-                    selectedSource = SelectedSource(request: .torrent(request), resumeAutomatically: true, episode: episode)
+                    selectedSource = SelectedSource(request: .torrent(request), resumeAutomatically: true, episode: episode,
+                        title: entry.series.name, episodeLabel: episode.map { "Season \($0.season) · Episode \($0.episode)" })
                     return
                 }
             }
@@ -357,6 +360,10 @@ struct StandaloneHome: View {
                             }
                         case .sources:
                             if let sources = state.sources {
+                                let video = state.details?.videos.first { $0.id == sources.videoId }
+                                let episodeLabel = video?.season.flatMap { season in
+                                    video?.episode.map { "Season \(season) · Episode \($0)" }
+                                }
                                 if sources.loading { ProgressView("Finding sources…") }
                                 let releases = state.details.map { details in
                                     feedSources[details.id]?[sources.videoId] ?? showRSS.sources(for: details, videoID: sources.videoId)
@@ -368,7 +375,7 @@ struct StandaloneHome: View {
                                             rememberedRows[.sources] = .feedSource(sources.videoId, release.hash)
                                             Task {
                                                 if let request = await model.prepareFeed(release, metaID: details.id, videoID: sources.videoId, revision: state.revision) {
-                                                    selectedSource = SelectedSource(request: .torrent(request))
+                                                    selectedSource = SelectedSource(request: .torrent(request), title: state.details?.name, episodeLabel: episodeLabel)
                                                 }
                                             }
                                         }.focused($focusedRow, equals: .feedSource(sources.videoId, release.hash))
@@ -382,9 +389,9 @@ struct StandaloneHome: View {
                                             Task {
                                                 switch source.kind {
                                                 case .torrent:
-                                                    if let request = await model.prepare(index: source.index, expectedRevision: state.revision) { selectedSource = SelectedSource(request: .torrent(request)) }
+                                                    if let request = await model.prepare(index: source.index, expectedRevision: state.revision) { selectedSource = SelectedSource(request: .torrent(request), title: state.details?.name, episodeLabel: episodeLabel) }
                                                 case .http:
-                                                    if let request = await model.prepareHTTPS(index: source.index, expectedRevision: state.revision) { selectedSource = SelectedSource(request: .https(request)) }
+                                                    if let request = await model.prepareHTTPS(index: source.index, expectedRevision: state.revision) { selectedSource = SelectedSource(request: .https(request), title: state.details?.name, episodeLabel: episodeLabel) }
                                                 case .unsupported: break
                                                 }
                                             }
@@ -465,7 +472,7 @@ struct StandaloneHome: View {
         }
         .task(id: scenePhase) { if scenePhase == .active { await showRSS.refresh(dueOnly: true) } }
         .fullScreenCover(item: $selectedSource, onDismiss: { focusedRow = rememberedRows[screen] }) { source in
-            SourcePlaybackView(request: source.request,
+            SourcePlaybackView(request: source.request, title: source.title, episodeLabel: source.episodeLabel,
                                resumeAutomatically: source.resumeAutomatically, episode: source.episode,
                                acquireAccounting: { await model.accounting(for: source.request) },
                                discoverSubtitles: model.subtitleDiscovery(for: source.request))

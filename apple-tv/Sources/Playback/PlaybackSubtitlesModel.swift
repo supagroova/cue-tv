@@ -5,6 +5,9 @@ import Observation
 final class PlaybackSubtitlesModel {
     private(set) var url: URL?
     private(set) var selectionID: UUID?
+    private var selectedTrackURL: String?
+    func isSelected(_ track: CoreSubtitle) -> Bool { selectedTrackURL == track.url }
+
     private(set) var error: String?
     private(set) var loading = false
     private(set) var discovered: [CoreSubtitle] = []
@@ -52,14 +55,14 @@ final class PlaybackSubtitlesModel {
             pending = task
             let next = try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
             guard generation == token, !closed, !Task.isCancelled else { return }
-            url = next; selectionID = token
+            url = next; selectionID = token; selectedTrackURL = track.url
         } catch {
             if generation == token, !closed { self.error = "This subtitle could not be loaded. Try another track." }
         }
         if generation == token { loading = false }
     }
     func disable() {
-        generation = UUID(); pending?.cancel(); url = nil; selectionID = nil; loading = false; error = nil
+        generation = UUID(); pending?.cancel(); url = nil; selectionID = nil; selectedTrackURL = nil; loading = false; error = nil
     }
     func decoderFailed(selectionID rejected: UUID) {
         guard generation == rejected, selectionID == rejected else { return }

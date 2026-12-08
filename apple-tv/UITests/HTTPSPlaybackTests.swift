@@ -12,7 +12,7 @@ nonisolated final class HTTPSPlaybackTests: XCTestCase {
         XCUIRemote.shared.press(.select)
         let clock = app.staticTexts["source-playback-time"]
         XCTAssertTrue(clock.waitForExistence(timeout: 15))
-        let advanced = NSPredicate { _, _ in (Int(clock.label.dropLast()) ?? 0) >= 5 }
+        let advanced = NSPredicate { _, _ in (clock.playbackSeconds ?? 0) >= 5 }
         expectation(for: advanced, evaluatedWith: nil)
         waitForExpectations(timeout: 20)
         XCTAssertFalse(app.staticTexts["source-playback-error"].exists)
@@ -34,12 +34,12 @@ nonisolated final class HTTPSPlaybackTests: XCTestCase {
         XCUIRemote.shared.press(.left)
         XCTAssertTrue(app.buttons["Back 10 seconds"].hasFocus)
         XCUIRemote.shared.press(.select)
-        expectation(for: NSPredicate { _, _ in clock.label == "0s" }, evaluatedWith: nil)
+        expectation(for: NSPredicate { _, _ in clock.playbackSeconds == 0 }, evaluatedWith: nil)
         waitForExpectations(timeout: 5)
         XCUIRemote.shared.press(.right)
         XCTAssertTrue(resume.hasFocus)
         XCUIRemote.shared.press(.select)
-        expectation(for: NSPredicate { _, _ in (Int(clock.label.dropLast()) ?? 0) >= 1 }, evaluatedWith: nil)
+        expectation(for: NSPredicate { _, _ in (clock.playbackSeconds ?? 0) >= 1 }, evaluatedWith: nil)
         waitForExpectations(timeout: 5)
         XCUIRemote.shared.press(.menu)
         XCUIRemote.shared.press(.menu)
@@ -59,7 +59,7 @@ nonisolated final class HTTPSPlaybackTests: XCTestCase {
         waitForExpectations(timeout: 15)
         if controls.exists { XCUIRemote.shared.press(.up) }
         let outcome = NSPredicate { _, _ in
-            failure.exists || (clock.exists && (Int(clock.label.dropLast()) ?? 0) > 0)
+            failure.exists || (clock.exists && (clock.playbackSeconds ?? 0) > 0)
         }
         expectation(for: outcome, evaluatedWith: nil)
         waitForExpectations(timeout: 35)

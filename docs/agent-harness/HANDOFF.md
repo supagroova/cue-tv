@@ -1279,3 +1279,9 @@ On tvOS 26.5, `ShowRSSDirectPlaybackTests` passed the owned multi-file torrent j
 Home opens the feed manager directly, checks the URL automatically and returns to a playable episode shelf after the Add feed confirmation. Continue Watching uses the current Core library's saved progress for episodes still matched in showRSS.
 
 The tvOS 26.5 owned-fixture journey passed playback from Home and one-select resume after relaunch. The opt-in public-feed simulator journey exercises adding a public feed and opening its source chooser. `make check` passed 29 harness tests. Physical verification remains pending.
+
+## Player transport polish
+
+The player keeps its video surface full screen and now uses a bottom fade, show and episode context, a wide progress bar, elapsed and remaining time, and compact transport controls. Audio, subtitles and diagnostics open in on-demand panels.
+
+On tvOS 26.5, the owned showRSS playback and resume, one-select Home playback and resume, and subtitle enable/disable simulator journeys passed. Both local HTTPS tests passed using `scripts/fixtures/check-https.sh`. `make check` passed 29 harness tests. Physical Apple TV remains pending.
