@@ -44,7 +44,9 @@ nonisolated final class ShowRSSDirectPlaybackTests: XCTestCase {
         remote.press(.select)
         let filter = app.buttons["episode-source-filter"]
         XCTAssertTrue(filter.waitForExistence(timeout: 10))
-        for _ in 0..<8 where !filter.hasFocus { remote.press(.up) }
+        // The large title header can initially focus an action above the filter.
+        for _ in 0..<10 where !filter.hasFocus { remote.press(.down) }
+        for _ in 0..<10 where !filter.hasFocus { remote.press(.up) }
         XCTAssertTrue(filter.hasFocus)
         remote.press(.select)
 
@@ -59,6 +61,7 @@ nonisolated final class ShowRSSDirectPlaybackTests: XCTestCase {
         for _ in 0..<2 {
             XCTAssertTrue(retry.waitForExistence(timeout: 15))
             XCTAssertTrue(identity.exists)
+            for _ in 0..<8 where !retry.hasFocus { remote.press(.down) }
             for _ in 0..<8 where !retry.hasFocus { remote.press(.up) }
             XCTAssertTrue(retry.hasFocus)
             remote.press(.select)

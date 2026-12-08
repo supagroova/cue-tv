@@ -903,7 +903,13 @@ struct StandaloneHome: View {
                                     Button("Retry sources") { retrySources(state, sources: sources) }
                                         .disabled(retryingSources != nil)
                                         .focused($focusedRow, equals: .retrySources)
+                                        .prefersDefaultFocus(true, in: contentFocus)
                                         .accessibilityIdentifier("retry-episode-sources")
+                                        .task(id: sources.videoId) {
+                                            await Task.yield()
+                                            guard !Task.isCancelled, screen == .sources else { return }
+                                            focusedRow = .retrySources
+                                        }
                                     Button("Add showRSS feed") { openFeeds() }
                                     Button("Add sources") { openAddons() }.accessibilityIdentifier("add-sources")
                                 }
