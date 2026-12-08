@@ -27,7 +27,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = unquote(urlsplit(self.path).path)
         with Handler.request_lock:
-            if path.startswith("/stream/"):
+            if path.startswith(("/stream/", "/recovery/stream/")):
                 Handler.request_counts["stream"] += 1
             if path == "/announce":
                 Handler.request_counts["announce"] += 1
@@ -62,6 +62,19 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/request-counts":
             with Handler.request_lock:
                 body = Handler.request_counts.copy()
+        elif path == "/recovery/manifest.json":
+            body = {
+                "id": "org.cue.recovery", "version": "1.0.0", "name": "Owned recovery source",
+                "description": "Owned source for one previously unmatched episode",
+                "types": ["series"],
+                "resources": [{"name": "stream", "types": ["series"], "idPrefixes": ["tt0000042"]}],
+                "catalogs": [],
+            }
+        elif path == "/recovery/stream/series/tt0000042:1:1.json":
+            body = {"streams": [{
+                "name": "Owned recovered episode", "infoHash": INFO_HASH, "fileIdx": 0,
+                "sources": [f"tracker:http://127.0.0.1:{self.server.server_port}/announce"],
+            }]}
         elif path == "/manifest.json":
             body = MANIFEST
         elif path.startswith("/catalog/series/owned") and path.endswith(".json"):

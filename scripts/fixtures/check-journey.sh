@@ -6,9 +6,11 @@ journey_pid=""
 peer_pid=""
 search_pid=""
 multiple_pid=""
+recovery_pid=""
 journey_test="${2:-StandaloneJourneyTests}"
 journey_dir=$(mktemp -d "$PWD/.agent-work/journey.XXXXXX")
 cleanup() {
+  [[ -z "$recovery_pid" ]] || kill "$recovery_pid" 2>/dev/null || true
   [[ -z "$multiple_pid" ]] || kill "$multiple_pid" 2>/dev/null || true
   [[ -z "$search_pid" ]] || kill "$search_pid" 2>/dev/null || true
   [[ -z "$journey_pid" ]] || kill "$journey_pid" 2>/dev/null || true
@@ -53,6 +55,13 @@ case "$journey_test" in
     python3 scripts/fixtures/serve-addon.py --port 42529 --multiple-film-sources &
     multiple_pid=$!
     wait_for_addon 42529 "$multiple_pid"
+    ;;
+esac
+case "$journey_test" in
+  ShowRSSDirectPlaybackTests|ShowRSSDirectPlaybackTests/testInstallSourceAndPlayTheSameEpisode)
+    python3 scripts/fixtures/serve-addon.py --port 42531 --fixture-manifest "$journey_dir/manifest.json" &
+    recovery_pid=$!
+    wait_for_addon 42531 "$recovery_pid"
     ;;
 esac
 xcodegen generate --spec apple-tv/project.yml
