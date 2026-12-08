@@ -7,7 +7,7 @@ nonisolated enum ShowRSSEpisodeMatcher {
     }
 
     /// The caller supplies the complete file window. Ambiguity stays in the picker.
-    static func playbackFile(in files: [TorrentMetadataSnapshot.File], episode: Number) -> Int? {
+    static func playbackFile(in files: [TorrentMetadataSnapshot.File], episode: Number?) -> Int? {
         let videos = files.filter { file in
             guard !file.padding, file.bytes > 0 else { return false }
             let path = file.path.lowercased()
@@ -15,6 +15,7 @@ nonisolated enum ShowRSSEpisodeMatcher {
             return ["mp4", "m4v", "mkv", "mov", "webm", "avi", "ts"].contains(ext)
                 && !path.contains(/(?:^|[^a-z0-9])(?:samples?|extras?|trailers?|bonus)(?:$|[^a-z0-9])/)
         }
+        guard let episode else { return videos.count == 1 ? videos.first?.index : nil }
         let labelled = videos.map { file in
             let name = (file.path as NSString).lastPathComponent.lowercased()
             let tokens = name.matches(of: /(?:s([0-9]{1,3})e|([0-9]{1,3})x)([0-9]{1,4})/)

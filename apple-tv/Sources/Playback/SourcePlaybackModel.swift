@@ -49,7 +49,7 @@ final class SourcePlaybackModel {
                 case .ready:
                     files = snapshot
                     if let index = request.fileIndex { await select(fileIndex: Int(index)) }
-                    else if let episode, let files = snapshot.files, snapshot.offset == 0,
+                    else if let files = snapshot.files, snapshot.offset == 0,
                             snapshot.total == files.count,
                             let index = ShowRSSEpisodeMatcher.playbackFile(in: files, episode: episode) {
                         await select(fileIndex: index)

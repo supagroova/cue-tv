@@ -100,10 +100,17 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
         for _ in 0..<8 where !choose.hasFocus { XCUIRemote.shared.press(.down) }
         XCTAssertTrue(choose.hasFocus)
         XCUIRemote.shared.press(.select)
-        XCTAssertTrue(app.buttons["Owned film peer fixture"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["source-show-controls"].waitForExistence(timeout: 25))
+        XCUIRemote.shared.press(.up)
+        let clock = app.staticTexts["source-playback-time"]
+        XCTAssertTrue(clock.waitForExistence(timeout: 5))
+        expectation(for: NSPredicate { _, _ in (clock.playbackSeconds ?? 0) >= 2 }, evaluatedWith: nil)
+        waitForExpectations(timeout: 12)
         XCUIRemote.shared.press(.menu)
-        XCTAssertTrue(choose.waitForExistence(timeout: 5))
-        XCTAssertTrue(choose.hasFocus)
+        XCUIRemote.shared.press(.menu)
+        let restored = NSPredicate { _, _ in choose.exists && choose.hasFocus }
+        expectation(for: restored, evaluatedWith: nil)
+        waitForExpectations(timeout: 8)
         XCUIRemote.shared.press(.menu)
         XCTAssertTrue(title.waitForExistence(timeout: 5))
         XCTAssertTrue(title.hasFocus)

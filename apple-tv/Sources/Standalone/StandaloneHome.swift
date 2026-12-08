@@ -29,6 +29,32 @@ struct StandaloneHome: View {
     @State private var selectedSource: SelectedSource?
     @State private var detailsOrigin = Screen.titles
     @State private var sourcesOrigin = Screen.details
+    @State private var automaticSource: AutomaticSource?
+    @State private var preparingSource = false
+    @State private var attemptedAutomaticSource = false
+    @State private var returnToDetailsAfterPlayback = false
+
+    private struct SourceLoadKey: Equatable {
+        let videoID: String
+        let loading: Bool
+        let current: Bool
+    }
+
+    private func sourceLookupIsCurrent(_ revision: UInt64) -> Bool {
+        automaticSource.map { $0.previousRevision != revision } ?? false
+    }
+
+    private struct AutomaticSource {
+        let videoID: String
+        let previousRevision: UInt64
+    }
+
+    private func openSources(for videoID: String, from revision: UInt64) {
+        attemptedAutomaticSource = false
+        automaticSource = AutomaticSource(videoID: videoID, previousRevision: revision)
+        sourcesOrigin = .details
+        screen = .sources
+    }
     @State private var pendingEpisode: String?
     @State private var episodeTask: Task<Void, Never>?
     enum Screen: Hashable { case catalogs, titles, library, details, sources, feeds }
@@ -43,7 +69,9 @@ struct StandaloneHome: View {
     private func goBack() {
         episodeTask?.cancel()
         switch screen {
-        case .sources: screen = sourcesOrigin
+        case .sources:
+            automaticSource = nil
+            screen = sourcesOrigin
         case .feeds: screen = feedsOrigin
         case .details: screen = detailsOrigin
         case .titles, .library: screen = .catalogs
@@ -80,10 +108,40 @@ struct StandaloneHome: View {
                     return
                 }
             }
+            automaticSource = nil
             sourcesOrigin = screen
             screen = .sources
         }
     }
+    private func playOnlySource(state: CoreSnapshot.Model, sources: CoreSnapshot.Sources, releases: [ShowRSSRelease],
+                                episodeLabel: String?) async {
+        guard let automaticSource, automaticSource.videoID == sources.videoId,
+              automaticSource.previousRevision != state.revision, !attemptedAutomaticSource, !preparingSource,
+              !sources.loading, sources.offset == 0,
+              sources.items.count == sources.total,
+              model.snapshot?.model?.revision == state.revision else { return }
+        let available = sources.items.filter { $0.kind != .unsupported }
+        attemptedAutomaticSource = true
+        guard available.count + releases.count == 1 else { return }
+
+        preparingSource = true
+        defer { preparingSource = false }
+        let request: CorePlaybackRequest?
+        if let source = available.first {
+            switch source.kind {
+            case .torrent: request = await model.prepare(index: source.index, expectedRevision: state.revision).map(CorePlaybackRequest.torrent)
+            case .http: request = await model.prepareHTTPS(index: source.index, expectedRevision: state.revision).map(CorePlaybackRequest.https)
+            case .unsupported: request = nil
+            }
+        } else if let release = releases.first, let details = state.details {
+            request = await model.prepareFeed(release, metaID: details.id, videoID: sources.videoId, revision: state.revision).map(CorePlaybackRequest.torrent)
+        } else { request = nil }
+        if let request, !Task.isCancelled, screen == .sources {
+            returnToDetailsAfterPlayback = true
+            selectedSource = SelectedSource(request: request, title: state.details?.name, episodeLabel: episodeLabel)
+        }
+    }
+
     private func openFeeds() {
         feedsOrigin = screen
         screen = .feeds
@@ -337,7 +395,7 @@ struct StandaloneHome: View {
                                 VStack(alignment: .leading, spacing: 18) {
                                     ForEach(Array(details.videos.enumerated()), id: \.element.id) { index, video in
                                         HStack(spacing: 24) {
-                                            Button(video.season.flatMap { season in video.episode.map { "S\(season) · E\($0) · \(video.title)" } } ?? video.title) { rememberedRows[.details] = .video(video.id); Task { if await model.perform(expectedRevision: state.revision, { try await $0.loadSources(videoIndex: index, expectedRevision: $1) }) { sourcesOrigin = .details; screen = .sources } } }
+                                            Button(video.season.flatMap { season in video.episode.map { "S\(season) · E\($0) · \(video.title)" } } ?? video.title) { rememberedRows[.details] = .video(video.id); Task { if await model.perform(expectedRevision: state.revision, { try await $0.loadSources(videoIndex: index, expectedRevision: $1) }) { openSources(for: video.id, from: state.revision) } } }
                                             .focused($focusedRow, equals: .video(video.id))
                                             if details.kind == "series", let watched = video.watched {
                                                 WatchedStateControl(watched: watched, subject: video.season.flatMap { season in video.episode.map { "S\(season) E\($0)" } } ?? video.title) { desired in
@@ -348,7 +406,7 @@ struct StandaloneHome: View {
                                             }
                                         }
                                     }
-                                    if details.kind == "movie", details.status == .ready, details.videoTotal == 0 { Button("Choose source") { rememberedRows[.details] = .movie(details.id); Task { if await model.perform(expectedRevision: state.revision, { try await $0.loadSources(videoIndex: nil, expectedRevision: $1) }) { sourcesOrigin = .details; screen = .sources } } }.focused($focusedRow, equals: .movie(details.id)) }
+                                    if details.kind == "movie", details.status == .ready, details.videoTotal == 0 { Button("Choose source") { rememberedRows[.details] = .movie(details.id); Task { if await model.perform(expectedRevision: state.revision, { try await $0.loadSources(videoIndex: nil, expectedRevision: $1) }) { openSources(for: details.id, from: state.revision) } } }.focused($focusedRow, equals: .movie(details.id)) }
                                     if details.videoOffset > 0 { Button("Previous episodes") { Task { await model.perform(expectedRevision: state.revision) { try await $0.showDetailsVideos(offset: max(0, details.videoOffset - 24), expectedRevision: $1) } } } }
                                     if details.videoOffset + details.videos.count < details.videoTotal { Button("More episodes") { Task { await model.perform(expectedRevision: state.revision) { try await $0.showDetailsVideos(offset: details.videoOffset + details.videos.count, expectedRevision: $1) } } } }
                                 }.frame(maxWidth: .infinity, alignment: .leading).focusSection()
@@ -368,6 +426,11 @@ struct StandaloneHome: View {
                                 let releases = state.details.map { details in
                                     feedSources[details.id]?[sources.videoId] ?? showRSS.sources(for: details, videoID: sources.videoId)
                                 } ?? []
+                                Color.clear.frame(height: 0).accessibilityHidden(true)
+                                    .task(id: SourceLoadKey(videoID: sources.videoId, loading: sources.loading,
+                                        current: sourceLookupIsCurrent(state.revision))) {
+                                        await playOnlySource(state: state, sources: sources, releases: releases, episodeLabel: episodeLabel)
+                                    }
                                 if !releases.isEmpty, let details = state.details {
                                     Text("showRSS").font(.headline)
                                     ForEach(releases, id: \.hash) { release in
@@ -378,7 +441,7 @@ struct StandaloneHome: View {
                                                     selectedSource = SelectedSource(request: .torrent(request), title: state.details?.name, episodeLabel: episodeLabel)
                                                 }
                                             }
-                                        }.focused($focusedRow, equals: .feedSource(sources.videoId, release.hash))
+                                        }.disabled(preparingSource).focused($focusedRow, equals: .feedSource(sources.videoId, release.hash))
                                     }
                                 }
                                 ForEach(sources.groups) { group in
@@ -396,7 +459,7 @@ struct StandaloneHome: View {
                                                 }
                                             }
                                         }.focused($focusedRow, equals: .source(sources.videoId, source.index))
-                                        .disabled(source.kind == .unsupported)
+                                        .disabled(preparingSource || source.kind == .unsupported)
                                         Text("\(source.transportName) · \(source.sizeLabel)").font(.caption).foregroundStyle(.secondary)
                                         if let description = source.description, !description.isEmpty { Text(description).font(.caption) }
                                         if source.kind == .unsupported { Text("This source format is not supported yet.").font(.caption) }
@@ -471,7 +534,11 @@ struct StandaloneHome: View {
                 onSuccess: { showSignIn = false; screen = .catalogs; restart = UUID() })
         }
         .task(id: scenePhase) { if scenePhase == .active { await showRSS.refresh(dueOnly: true) } }
-        .fullScreenCover(item: $selectedSource, onDismiss: { focusedRow = rememberedRows[screen] }) { source in
+        .fullScreenCover(item: $selectedSource, onDismiss: {
+            if returnToDetailsAfterPlayback, screen == .sources { goBack() }
+            returnToDetailsAfterPlayback = false
+            focusedRow = rememberedRows[screen]
+        }) { source in
             SourcePlaybackView(request: source.request, title: source.title, episodeLabel: source.episodeLabel,
                                resumeAutomatically: source.resumeAutomatically, episode: source.episode,
                                acquireAccounting: { await model.accounting(for: source.request) },

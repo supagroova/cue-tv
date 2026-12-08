@@ -85,6 +85,8 @@ class Handler(BaseHTTPRequestHandler):
         elif path.startswith("/stream/series/cue-owned-") and path.endswith(".json"):
             body = {"streams": [{"name": "Owned peer fixture " + path.rsplit("/", 1)[1][:-5], "infoHash": INFO_HASH, "description": "Owned synthetic H.264/AAC",
                                   "fileIdx": 1 if path.endswith(":2.json") else 0, "sources": ["tracker:http://127.0.0.1:42427/announce"]}]}
+            body["streams"].append({**body["streams"][0], "name": "Owned alternate peer fixture",
+                                    "fileIdx": 2})
         elif path == "/subtitles/series/cue-owned-2:2:2.json":
             body = {"subtitles": [{"id": "owned", "lang": "eng", "label": "Owned English", "url": "http://127.0.0.1:42427/captions.vtt"}]}
         else:
