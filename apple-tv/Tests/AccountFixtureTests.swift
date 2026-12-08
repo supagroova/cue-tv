@@ -337,6 +337,7 @@ private actor LostRefreshReceiptService: CoreService {
     func selectDetailsSeason(_ season: UInt32?, expectedRevision: UInt64) async throws { try await native.selectDetailsSeason(season, expectedRevision: expectedRevision) }
     func showDetailsVideos(offset: Int, expectedRevision: UInt64) async throws { try await native.showDetailsVideos(offset: offset, expectedRevision: expectedRevision) }
     func loadSources(videoIndex: Int?, expectedRevision: UInt64) async throws { try await native.loadSources(videoIndex: videoIndex, expectedRevision: expectedRevision) }
+    func cancelSources(generation: UInt64) async throws { try await native.cancelSources(generation: generation) }
     func showSources(offset: Int, expectedRevision: UInt64) async throws { try await native.showSources(offset: offset, expectedRevision: expectedRevision) }
     func setDetailsLibrary(_ member: Bool, expectedRevision: UInt64) async throws { try await native.setDetailsLibrary(member, expectedRevision: expectedRevision) }
     func setDetailsWatched(_ watched: Bool, videoID: String?, expectedRevision: UInt64) async throws { try await native.setDetailsWatched(watched, videoID: videoID, expectedRevision: expectedRevision) }

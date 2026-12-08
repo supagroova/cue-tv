@@ -50,6 +50,7 @@ nonisolated struct CoreSnapshot: Decodable, Sendable {
         let sync: Sync?
         let authenticated: Bool
         let revision: UInt64
+        let sourceGeneration: UInt64?
         let stopped: Bool
         let interfaceLanguage: String
         let catalogs: [CatalogChoice]
@@ -174,6 +175,7 @@ nonisolated protocol CoreService: Sendable {
     func selectDetailsSeason(_ season: UInt32?, expectedRevision: UInt64) async throws
     func showDetailsVideos(offset: Int, expectedRevision: UInt64) async throws
     func loadSources(videoIndex: Int?, expectedRevision: UInt64) async throws
+    func cancelSources(generation: UInt64) async throws
     func showSources(offset: Int, expectedRevision: UInt64) async throws
     func setDetailsLibrary(_ member: Bool, expectedRevision: UInt64) async throws
     func setDetailsWatched(_ watched: Bool, videoID: String?, expectedRevision: UInt64) async throws
@@ -426,6 +428,10 @@ actor NativeCoreService: CoreService {
     func loadSources(videoIndex: Int?, expectedRevision: UInt64) throws {
         if let videoIndex, !(0..<24).contains(videoIndex) { throw Failure.invalidRequest }
         try dispatch(["version": 1, "action": "load_sources", "index": videoIndex.map { $0 as Any } ?? NSNull(), "revision": expectedRevision])
+    }
+
+    func cancelSources(generation: UInt64) throws {
+        try dispatch(["version": 1, "action": "cancel_sources", "generation": generation])
     }
 
     func showSources(offset: Int, expectedRevision: UInt64) throws {

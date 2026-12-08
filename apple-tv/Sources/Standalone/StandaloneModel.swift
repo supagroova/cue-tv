@@ -160,6 +160,13 @@ final class StandaloneModel {
         if let service { try? await service.stop() }
     }
 
+    func cancelPendingSources() {
+        guard let service, let state = snapshot?.model,
+              state.sources?.loading == true, let generation = state.sourceGeneration
+        else { return }
+        Task { try? await service.cancelSources(generation: generation) }
+    }
+
     @discardableResult
     func perform(expectedRevision: UInt64? = nil, _ action: @Sendable (any CoreService, UInt64) async throws -> Void) async -> Bool {
         guard let service, let revision = snapshot?.model?.revision else { return false }

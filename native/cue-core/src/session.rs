@@ -93,6 +93,7 @@ pub struct Snapshot {
     pub addon: Option<AddonSnapshot>,
     pub details: Option<crate::details::View>,
     pub sources: Option<crate::sources::View>,
+    pub source_generation: u64,
     pub details_in_library: Option<bool>,
     pub library: crate::library::View,
     pub continuing_series: Vec<crate::library::Resume>,
@@ -183,6 +184,7 @@ enum Command {
         oneshot::Sender<Result<(), &'static str>>,
     ),
     SourceWindow(usize, u64, oneshot::Sender<Result<(), &'static str>>),
+    CancelSources(u64, oneshot::Sender<Result<(), &'static str>>),
     PrepareTorrent(
         usize,
         u64,
@@ -285,6 +287,7 @@ impl CoreSession {
             &MetaDetails::default(),
             0,
             None,
+            0,
             0,
             0,
             0,
@@ -616,6 +619,13 @@ impl CoreSession {
             .map_err(|_| "session_unavailable")?;
         ack.await.map_err(|_| "session_stopped")?
     }
+    pub async fn cancel_sources(&self, generation: u64) -> Result<(), &'static str> {
+        let (reply, ack) = oneshot::channel();
+        self.commands
+            .try_send(Command::CancelSources(generation, reply))
+            .map_err(|_| "session_unavailable")?;
+        ack.await.map_err(|_| "session_stopped")?
+    }
     pub async fn show_sources(
         &self,
         offset: usize,
@@ -798,6 +808,7 @@ fn snapshot(
     video_offset: usize,
     selected_season: Option<u32>,
     source_offset: usize,
+    source_generation: u64,
     catalog_choices_offset: usize,
     library_offset: usize,
     catalog_item_offset: usize,
@@ -825,6 +836,7 @@ fn snapshot(
         catalog: crate::catalog::view(catalog, catalog_item_offset),
         details: crate::details::view_filtered(details, video_offset, selected_season),
         sources: crate::sources::view_with_addons(details, source_offset, &ctx.profile.addons),
+        source_generation,
         revision,
         stopped,
         interface_language: ctx.profile.settings.interface_language.clone(),
@@ -1656,6 +1668,7 @@ async fn run(
                             video_offset,
                             selected_season,
                             source_offset,
+                            source_generation,
                             catalog_choices_offset,
                             library_offset,
                             catalog_item_offset,
@@ -1698,6 +1711,7 @@ async fn run(
                         video_offset,
                         selected_season,
                         source_offset,
+                        source_generation,
                         catalog_choices_offset,
                         library_offset,
                         catalog_item_offset,
@@ -1743,6 +1757,7 @@ async fn run(
                         video_offset,
                         selected_season,
                         source_offset,
+                        source_generation,
                         catalog_choices_offset,
                         library_offset,
                         catalog_item_offset,
@@ -1780,6 +1795,34 @@ async fn run(
                 details.meta_streams.clear();
                 source_offset = 0;
                 error = None;
+                (
+                    Msg::Action(Action::Load(ActionLoad::MetaDetails(selected))),
+                    Some(reply),
+                    addon_generation,
+                    catalog_generation,
+                    details_generation,
+                    source_generation,
+                )
+            }
+            Command::CancelSources(generation, reply) => {
+                let loading = crate::sources::view(&details, source_offset)
+                    .is_some_and(|sources| sources.loading);
+                let Some(mut selected) = details.selected.clone().filter(|_| {
+                    loading && generation == source_generation
+                }) else {
+                    let _ = reply.send(Ok(()));
+                    continue;
+                };
+                let Some(next) = source_generation.checked_add(1) else {
+                    env.fail();
+                    break;
+                };
+                source_generation = next;
+                env.replace_stream_requests();
+                source_offset = 0;
+                pending_playback = None;
+                selected.stream_path = None;
+                selected.guess_stream = false;
                 (
                     Msg::Action(Action::Load(ActionLoad::MetaDetails(selected))),
                     Some(reply),
@@ -2049,6 +2092,7 @@ async fn run(
                         video_offset,
                         selected_season,
                         source_offset,
+                        source_generation,
                         catalog_choices_offset,
                         library_offset,
                         catalog_item_offset,
@@ -2091,6 +2135,7 @@ async fn run(
                         video_offset,
                         selected_season,
                         source_offset,
+                        source_generation,
                         catalog_choices_offset,
                         library_offset,
                         catalog_item_offset,
@@ -2134,6 +2179,7 @@ async fn run(
                         video_offset,
                         selected_season,
                         source_offset,
+                        source_generation,
                         catalog_choices_offset,
                         library_offset,
                         catalog_item_offset,
@@ -2349,6 +2395,7 @@ async fn run(
                 video_offset,
                 selected_season,
                 source_offset,
+                source_generation,
                 catalog_choices_offset,
                 library_offset,
                 catalog_item_offset,
@@ -2386,6 +2433,7 @@ async fn run(
             video_offset,
             selected_season,
             source_offset,
+            source_generation,
             catalog_choices_offset,
             library_offset,
             catalog_item_offset,

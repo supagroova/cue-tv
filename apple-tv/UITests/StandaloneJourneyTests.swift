@@ -147,6 +147,9 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
             playback.isInverted = true
             wait(for: [playback], timeout: 6)
             XCTAssertTrue(choose.exists && choose.hasFocus, app.debugDescription)
+            XCUIRemote.shared.press(.select)
+            XCTAssertTrue(app.buttons["Owned film peer fixture"].waitForExistence(timeout: 10), app.debugDescription)
+            XCTAssertTrue(app.buttons["Owned alternate film source"].exists)
             return
         }
         if let messageText = outcome?.message {
