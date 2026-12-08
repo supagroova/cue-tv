@@ -924,6 +924,8 @@ struct StandaloneHome: View {
                                 }
                                 if sources.loading { ProgressView("Finding sources…") }
                                 let releases = matchingReleases(state, videoID: sources.videoId)
+                                Text(state.details?.name ?? "Sources").font(.title2)
+                                if let episodeLabel { Text(episodeLabel).foregroundStyle(.secondary) }
                                 if !releases.isEmpty, let details = state.details {
                                     Text("showRSS").font(.headline)
                                     ForEach(releases, id: \.hash) { release in
@@ -962,8 +964,6 @@ struct StandaloneHome: View {
                                 let hasNoSupportedSources = sources.supportedTotal.map { $0 == 0 }
                                     ?? (fullyChecked && sources.items.allSatisfy { $0.kind == .unsupported })
                                 if !sources.loading, hasNoSupportedSources, releases.isEmpty {
-                                    Text(state.details?.name ?? "Sources").font(.title2)
-                                    if let episodeLabel { Text(episodeLabel).foregroundStyle(.secondary) }
                                     if sources.status == .failed || sources.providerFailed == true { Text("Sources unavailable") }
                                     else if sources.total == 0 { Text("No sources found") }
                                     else { Text("These sources use unsupported formats") }
@@ -1097,11 +1097,9 @@ struct StandaloneHome: View {
         }
         .fullScreenCover(isPresented: $showAddons, onDismiss: {
             if screen == .catalogs && needsSourceSetup { focusedRow = sourceSetupReturn }
+            if screen == .sources { focusedRow = .retrySources }
         }) {
-            AddonManagerView(home: model, showRSS: showRSS, initialTab: initialAddonTab, onClose: { _ in
-                showAddons = false
-                if screen == .sources { focusedRow = .retrySources }
-            })
+            AddonManagerView(home: model, showRSS: showRSS, initialTab: initialAddonTab)
         }
         .fullScreenCover(item: $refreshAccount) { refresh in
             AccountReauthenticationView(model: refresh, onClose: { refreshAccount = nil })

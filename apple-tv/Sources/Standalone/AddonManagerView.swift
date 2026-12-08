@@ -4,15 +4,14 @@ import CoreImage.CIFilterBuiltins
 struct AddonManagerView: View {
     @Bindable var home: StandaloneModel
     var showRSS: ShowRSSSubscriptions? = nil
-    let onClose: (Bool) -> Void
+    @Environment(\.dismiss) private var dismiss
     enum Tab: String, CaseIterable { case feeds = "showRSS"; case installed = "Installed", official = "Official", community = "Community", custom = "Manifest URL" }
     @State private var tab: Tab
 
     init(home: StandaloneModel, showRSS: ShowRSSSubscriptions? = nil,
-         initialTab: Tab = .installed, onClose: @escaping (Bool) -> Void) {
+         initialTab: Tab = .installed) {
         self.home = home
         self.showRSS = showRSS
-        self.onClose = onClose
         _tab = State(initialValue: initialTab)
     }
     @State private var query = ""
@@ -70,14 +69,12 @@ struct AddonManagerView: View {
                     }
                 }.padding(.horizontal, 48).padding(.vertical, 28)
             }
-            Button(showingPreview ? "Back to add-ons" : "Done") {
-                if showingPreview { showingPreview = false; configure = false; message = nil; previewSequence = nil }
-                else { onClose(tab == .feeds) }
-            }.accessibilityIdentifier("addon-manager-back")
+            Button(isUninstalledPreview ? "Back to add-ons" : "Done", action: close)
+                .accessibilityIdentifier("addon-manager-back")
         }
         .padding(60).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Color.black.ignoresSafeArea())
-        .onExitCommand { if showingPreview { showingPreview = false; configure = false } else { onClose(tab == .feeds) } }
+        .onExitCommand(perform: close)
         .task(id: "\(tab.rawValue)-\(reload)") {
             guard tab == .official || tab == .community else { return }
             entries = []; loading = true; loadError = nil
@@ -164,6 +161,21 @@ struct AddonManagerView: View {
             }
         }
     }
+    private var isUninstalledPreview: Bool {
+        showingPreview && state?.addon?.installed != true
+    }
+
+    private func close() {
+        if isUninstalledPreview {
+            showingPreview = false
+            configure = false
+            message = nil
+            previewSequence = nil
+        } else {
+            dismiss()
+        }
+    }
+
     private enum Action: Sendable { case refresh, preview(String), install }
     private func previewURL(_ url: String, entry: AddonDirectory.Entry?) {
         previewURLValue = url
