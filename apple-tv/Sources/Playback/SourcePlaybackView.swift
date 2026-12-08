@@ -29,8 +29,7 @@ struct SourcePlaybackView: View {
     @State private var lastDecoderAdvance: ContinuousClock.Instant?
     @State private var lastDisplayedPictures: UInt64?
     @State private var waitingForVideo = true
-    @State private var seekRequest: UUID?
-    @State private var seekTarget = 0
+    @State private var pendingSeek: PlaybackReposition?
     @State private var hasPlayed = false
     @State private var accounting: PlaybackAccountingOwner?
     @State private var accountingError: String?
@@ -165,7 +164,7 @@ struct SourcePlaybackView: View {
             } else if case .failed(let failure) = model.coordinator.state {
                 Text(failure.message).accessibilityIdentifier("source-playback-error")
                 Button("Retry source") {
-                    let position = milliseconds
+                    let position = pendingSeek?.target ?? milliseconds
                     reset()
                     Task {
                         guard await subtitles.stop() else { return }
@@ -205,8 +204,20 @@ struct SourcePlaybackView: View {
     private func player(_ url: URL) -> some View {
         ZStack(alignment: .bottom) {
             VLCPlaybackSurface(controller: controller, url: url, audioIndex: audio, subtitleIndex: subtitle,
-                paused: paused, seekRequest: seekRequest, seekMilliseconds: seekTarget, externalSubtitleURL: subtitles.url, externalSubtitleID: subtitles.selectionID) { [token = model.generation] snapshot in
+                paused: paused, seekRequest: pendingSeek?.id, seekMilliseconds: pendingSeek?.target ?? 0, externalSubtitleURL: subtitles.url, externalSubtitleID: subtitles.selectionID) { [token = model.generation] snapshot in
                 guard let token, token == model.generation, !closing else { return }
+                if snapshot.state == .error {
+                    controller.stop()
+                    model.coordinator.receive(.failed(.decoder), generation: token)
+                    return
+                }
+                if snapshot.state == .stopped, hasPlayed { stopAndClose(); return }
+                if let pendingSeek {
+                    guard snapshot.state == .playing || snapshot.state == .paused,
+                          pendingSeek.hasArrived(at: snapshot.milliseconds, duration: snapshot.durationMilliseconds,
+                                                 acknowledgedBy: snapshot.reposition) else { return }
+                    self.pendingSeek = nil
+                }
                 if let accounting {
                     accounting.activateDecoder(token)
                     let state: PlaybackAccountingOwner.State = snapshot.state == .playing ? .playing : snapshot.state == .paused ? .paused : .other
@@ -221,11 +232,8 @@ struct SourcePlaybackView: View {
                 milliseconds = snapshot.milliseconds
                 durationMilliseconds = snapshot.durationMilliseconds
                 audioCount = snapshot.audioTracks; subtitleCount = snapshot.subtitleTracks
-                if snapshot.state == .error { controller.stop(); model.coordinator.receive(.failed(.decoder), generation: token) }
-                else if snapshot.state == .stopped, hasPlayed { stopAndClose() }
-                else if snapshot.state == .paused { model.coordinator.receive(.paused, generation: token) }
+                if snapshot.state == .paused { model.coordinator.receive(.paused, generation: token) }
                 else if snapshot.state == .playing, snapshot.milliseconds > 0 {
-                    if model.coordinator.state == .seeking, abs(snapshot.milliseconds - seekTarget) > 1000 { return }
                     hasPlayed = true
                     model.coordinator.receive(.playing, generation: token)
                     model.coordinator.reportProgress(milliseconds: snapshot.milliseconds, generation: token)
@@ -438,8 +446,7 @@ struct SourcePlaybackView: View {
         lastDecoderAdvance = nil
         lastDisplayedPictures = nil
         waitingForVideo = true
-        seekTarget = position
-        seekRequest = position > 0 ? UUID() : nil
+        pendingSeek = position > 0 ? PlaybackReposition(id: UUID(), target: position) : nil
         await model.start(request, episode: episode)
     }
     private func accountingFailed() {
@@ -449,11 +456,11 @@ struct SourcePlaybackView: View {
     }
     private func reset() {
         controller.stop(); paused = false; audio = 0; subtitle = -1
-        milliseconds = 0; durationMilliseconds = 0; hasPlayed = false; seekRequest = nil; bufferingProgress = nil
+        milliseconds = 0; durationMilliseconds = 0; hasPlayed = false; pendingSeek = nil; bufferingProgress = nil
     }
     private func seek(to target: Int) {
         guard let token = model.generation else { return }
-        seekTarget = target; seekRequest = UUID()
+        pendingSeek = PlaybackReposition(id: UUID(), target: target)
         model.coordinator.receive(.seeking, generation: token)
     }
     private func stopAndClose() {

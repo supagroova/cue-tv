@@ -3,6 +3,16 @@ import Testing
 @testable import SittingRoomTV
 
 @Suite struct PlaybackAccountingOwnerTests {
+    @Test func pendingResumeRequiresTheRequestedSeekAndPosition() {
+        let seek = PlaybackReposition(id: UUID(), target: 1_952_000)
+        #expect(!seek.hasArrived(at: 0, duration: 4_320_000, acknowledgedBy: nil))
+        #expect(!seek.hasArrived(at: seek.target, duration: 4_320_000,
+                                acknowledgedBy: PlaybackReposition(id: UUID(), target: seek.target)))
+        #expect(!seek.hasArrived(at: 40, duration: 4_320_000, acknowledgedBy: seek))
+        #expect(seek.hasArrived(at: seek.target + 200, duration: 4_320_000, acknowledgedBy: seek))
+        #expect(seek.hasArrived(at: 1_900_000, duration: 1_900_000, acknowledgedBy: seek))
+    }
+
     @Test @MainActor func concurrentStartWaitsForOneNativeReceipt() async {
         let gate = AccountingStartGate()
         let owner = PlaybackAccountingOwner { action, _, _ in await gate.execute(action); return resumeFixture(action) }

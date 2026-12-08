@@ -4,6 +4,12 @@ import Observation
 nonisolated struct PlaybackReposition: Sendable {
     let id: UUID
     let target: Int
+
+    func hasArrived(at time: Int, duration: Int, acknowledgedBy applied: PlaybackReposition?) -> Bool {
+        guard applied?.id == id, time >= 0 else { return false }
+        let bounded = duration > 0 ? min(target, duration) : target
+        return abs(time - bounded) <= 500
+    }
 }
 
 /// Classifies decoder observations before they reach Core. The decoder's seek

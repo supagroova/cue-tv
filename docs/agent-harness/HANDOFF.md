@@ -1303,3 +1303,9 @@ The tvOS 26.5 direct Home and manual showRSS source simulator journeys verified 
 The player displays silent broadcast-style colour bars when preparing video or after displayed frames stall. VLC's displayed-picture count drives the transition when available, with clock progress as a fallback. The pattern clears when frames return. Pause, ordinary completion and error screens keep their existing behavior.
 
 The opt-in HTTPS simulator fixture held back part of a 36-second owned clip. On tvOS 26.5, the test captured the pattern during the stall and verified that it cleared when playback advanced. The owned showRSS playback and resume journey and the 29 harness tests passed.
+
+## Resume position after a failed start
+
+The signed-in simulator showed a startup timeout for Lioness. Retry recovered playback near the beginning. The logs did not establish the timeout's underlying cause.
+
+Retry now retains the pending seek target, and the player waits for VLC to be seekable and confirm that position before recording progress. Two owned showRSS simulator journeys passed, including relaunch and restart. Eight playback accounting tests and 29 harness checks passed.
