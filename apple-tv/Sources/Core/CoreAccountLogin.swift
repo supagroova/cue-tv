@@ -38,12 +38,16 @@ actor CoreAccountLogin {
         self.transport = transport
     }
 
+    enum Credentials: Sendable { case password(String, String); case apple(AppleSignInCredentials) }
     func signIn(email: String, password: String) async throws -> NativeCoreService {
+        try await signIn(using: .password(email, password))
+    }
+    func signIn(using credentials: Credentials) async throws -> NativeCoreService {
         try Task.checkCancellation()
         guard !cancelled else { throw CancellationError() }
         guard !used else { throw Failure.busy }
         used = true
-        let task = Task { try await self.authenticate(email: email, password: password) }
+        let task = Task { try await self.authenticate(credentials) }
         operation = task
         do {
             let result = try await withTaskCancellationHandler {
@@ -61,7 +65,7 @@ actor CoreAccountLogin {
         }
     }
 
-    private func authenticate(email: String, password: String) async throws -> NativeCoreService {
+    private func authenticate(_ credentials: Credentials) async throws -> NativeCoreService {
         try Task.checkCancellation()
         guard try await selection.load() == nil else { throw Failure.busy }
         try Task.checkCancellation()
@@ -72,7 +76,10 @@ actor CoreAccountLogin {
         try Task.checkCancellation()
         try await candidate.start()
         try await wait(candidate, authenticated: false)
-        try await candidate.login(email: email, password: password)
+        switch credentials {
+        case .password(let email, let password): try await candidate.login(email: email, password: password)
+        case .apple(let apple): try await candidate.login(apple: apple)
+        }
         try await wait(candidate, authenticated: true)
         guard let userID = try await candidate.accountIdentity() else { throw Failure.invalidIdentity }
         try Task.checkCancellation()

@@ -1133,3 +1133,23 @@ The separate project-live.yml/test target is absent from routine CI.
 The first broad unit invocation (`37fa909e4a344b408d0b04d57f36e47e`) lacked the required local peer and failed three peer-dependent tests. The new `check-simulator.sh` wrapper owns that peer, matching CI setup. Its stable-tree rerun (`9c6bc8e3e53e4dfda97bfdc1fa25f872`) passes all 86 unit tests. The separate synthetic account UI run (`387afbba8a454150b265c1d466b674af`) passes all four cases. No failing assertion was removed or relaxed.
 
 Final full playback run on `1f608e83b0c0fa0c967b39663c7559fdeed4af43` passed all 15 journeys in 515.654 seconds (`2bd89c85a3994e4abab63bec50deb952`); source digest was unchanged. The interactive preview script built, installed and launched the app with its owned fixture services. Foreground UI inspection could not run while the Mac was locked. The PR stack is out of draft, and a fresh review audit found zero comments/reviews/unresolved threads across all nine PRs. At this checkpoint, GitHub general build and harness were green, while Apple run 47399465120 had not obtained runners. Final remote results belong in PR #16 validation notes. This documentation follow-up does not change application or test code.
+
+
+## Apple login and focus feedback — 2026-12-07
+
+Active work is `codex/apple-login-focus` in `.agent-work/phase7`, based on main
+`9e2f9bb441fe4d6d474d74d4acbc61749c3110e8`. Root worktree edits are untouched.
+Initial Apple login uses Stremio's official broker and pinned Core Apple auth;
+see [Apple sign-in](../standalone-tvos/APPLE-SIGN-IN.md) for protocol and limits.
+Scroll content now reserves room for enlarged tvOS focus pills. Local task evidence
+is under `.agent-work/tasks/apple-login-focus/`. Real-account login, visual inspection
+of a large personal library and physical hardware remain pending. Apple in-place
+expired-session refresh is not included. No account data belongs in published evidence.
+
+Local verification: full Core suite 123 passed (`ce9d49e5308e4f64b9c7f77fda2a1300`),
+restored auth suite 5 passed after token-mutation sensitivity proof
+(`c127ff1deb674428adc61f5c25e54a09`), simulator 90 unit tests
+(`89bc69eb840c44d8af4d310362a554be`) and 12 short UI tests
+(`3c5ca5e9215d46cabaac7a7cafc3e819`), plus 29 harness tests. The sign-in UI test was
+also rerun after final layout changes. The normal simulator was booted separately
+from XCTest's isolated instance and installed for the user's real-account check.

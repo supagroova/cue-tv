@@ -324,6 +324,7 @@ async fn own(
                         _ = entry.stop.cancelled() => break,
                         result = async { match command {
                             Command::Login { email, password } => session.login(&email, &password).await,
+                            Command::AppleLogin(credentials) => session.login_apple(credentials).await,
                             Command::Reauthenticate { email, password } => session.reauthenticate(&email, &password).await,
                             Command::Logout { .. } => session.logout().await,
                             Command::RetrySync { .. } => session.retry_sync().await,
@@ -538,6 +539,8 @@ enum Command {
         cancellation: CancellationToken,
     },
     #[serde(skip)]
+    AppleLogin(crate::apple_auth::AppleCredentials),
+    #[serde(skip)]
     Login {
         email: String,
         password: String,
@@ -648,6 +651,7 @@ impl Command {
             | Self::DiscoverSubtitles { .. }
             | Self::PrepareTorrent { .. }
             | Self::PrepareHttps { .. }
+            | Self::AppleLogin(..)
             | Self::Login { .. }
             | Self::Reauthenticate { .. } => false,
             Self::Logout { version } | Self::RetrySync { version } => *version == 1,
@@ -695,6 +699,40 @@ pub unsafe extern "C" fn cue_core_login(
             false,
         )
     }
+}
+/// Admit Apple credentials obtained from Stremio's browser login broker.
+/// Copies bounded JSON before return; completion uses the existing login snapshot.
+/// # Safety
+/// A non-null pointer must be readable for length bytes. No allocation is returned.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cue_core_login_apple(handle: u64, bytes: *const u8, length: usize) -> i32 {
+    catch_unwind(AssertUnwindSafe(|| {
+        if bytes.is_null() || length == 0 || length > 24576 {
+            return -2;
+        }
+        let Ok(credentials) =
+            serde_json::from_slice::<crate::apple_auth::AppleCredentials>(unsafe {
+                std::slice::from_raw_parts(bytes, length)
+            })
+        else {
+            return -2;
+        };
+        if !credentials.valid() {
+            return -2;
+        }
+        let Some(entry) = lookup(handle) else {
+            return -1;
+        };
+        if entry.stop.is_cancelled() {
+            return -1;
+        }
+        match entry.commands.try_send(Command::AppleLogin(credentials)) {
+            Ok(()) => 0,
+            Err(mpsc::error::TrySendError::Full(_)) => -3,
+            Err(_) => -1,
+        }
+    }))
+    .unwrap_or(-1)
 }
 /// Refresh an existing paused account. Completion is reported through snapshots.
 /// # Safety

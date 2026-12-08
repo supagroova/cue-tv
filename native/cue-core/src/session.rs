@@ -374,6 +374,19 @@ impl CoreSession {
             .map_err(|_| "session_unavailable")?;
         ack.await.map_err(|_| "session_stopped")?
     }
+    pub async fn login_apple(
+        &self,
+        credentials: crate::apple_auth::AppleCredentials,
+    ) -> Result<(), &'static str> {
+        if !credentials.valid() {
+            return Err("invalid_credentials");
+        }
+        let (reply, ack) = oneshot::channel();
+        self.commands
+            .try_send(Command::Login(credentials.request(), reply))
+            .map_err(|_| "session_unavailable")?;
+        ack.await.map_err(|_| "session_stopped")?
+    }
     pub async fn set_interface_language(&self, language: &str) -> Result<(), &'static str> {
         if language.len() != 3 || !language.bytes().all(|b| b.is_ascii_lowercase()) {
             return Err("invalid_language");

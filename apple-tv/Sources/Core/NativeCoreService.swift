@@ -273,6 +273,21 @@ actor NativeCoreService: CoreService {
         try admitCredentials(email: email, password: password, refresh: false)
     }
 
+    func login(apple: AppleSignInCredentials) throws {
+        guard startup.allowsLogin, apple.valid else { throw Failure.invalidRequest }
+        guard let handle, retirement == nil else { throw Failure.stopped }
+        let data = try JSONEncoder().encode(apple)
+        let result = data.withUnsafeBytes { bytes in
+            cue_core_login_apple(handle, bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count)
+        }
+        switch result {
+        case 0: return
+        case -2: throw Failure.invalidRequest
+        case -3: throw Failure.busy
+        default: throw Failure.stopped
+        }
+    }
+
     /// Wait for native admission identity, not authentication completion. One caller
     /// owns admission at a time; cancellation targets only the expected next attempt.
     func reauthenticate(email: String, password: String) async throws -> UInt64 {

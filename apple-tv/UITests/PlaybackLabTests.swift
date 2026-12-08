@@ -32,6 +32,14 @@ nonisolated final class PlaybackLabTests: XCTestCase {
         screenshot.name = "Stremio sign-in form"
         screenshot.lifetime = .keepAlways
         add(screenshot)
+        let apple = app.buttons["account-signin-apple"]
+        XCTAssertTrue(apple.exists)
+        for _ in 0..<4 where !apple.hasFocus { XCUIRemote.shared.press(.up) }
+        XCTAssertTrue(apple.hasFocus)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.staticTexts["apple-login-url"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.secureTextFields["account-signin-password"].exists)
+        // Cancel the broker before completing authentication; guest ownership must survive.
         XCUIRemote.shared.press(.menu)
         XCTAssertTrue(app.buttons["Popular · movie"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Stremio · Guest"].exists)

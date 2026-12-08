@@ -4,6 +4,7 @@ import Observation
 @MainActor @Observable
 final class AccountSignInModel {
     private(set) var busy = false
+    private(set) var appleLoginURL: URL?
     private(set) var error: String?
     private let root: URL?
     private let selection: CoreAccountSelection
@@ -18,17 +19,31 @@ final class AccountSignInModel {
     }
 
     func submit(email: String, password: String, home: StandaloneModel, onSuccess: @escaping @MainActor () -> Void) {
+        perform(home: home, onSuccess: onSuccess) { .password(email, password) }
+    }
+
+    func submitApple(home: StandaloneModel, onSuccess: @escaping @MainActor () -> Void) {
+        guard operation == nil, !closing, !adopted else { return }
+        let broker = AppleSignInBroker()
+        appleLoginURL = broker.loginURL
+        perform(home: home, onSuccess: onSuccess) { .apple(try await broker.credentials()) }
+    }
+
+    private func perform(home: StandaloneModel, onSuccess: @escaping @MainActor () -> Void,
+                         credentials: @escaping @Sendable () async throws -> CoreAccountLogin.Credentials) {
         guard operation == nil, !closing, !adopted else { return }
         busy = true
         error = nil
         operation = Task {
-            defer { operation = nil; busy = false }
+            defer { operation = nil; busy = false; appleLoginURL = nil }
             do {
                 try await cleanup()
                 try Task.checkCancellation()
+                let value = try await credentials()
+                try Task.checkCancellation()
                 let next = CoreAccountLogin(root: root, selection: selection, transport: transport)
                 attempt = next
-                let service = try await next.signIn(email: email, password: password)
+                let service = try await next.signIn(using: value)
                 candidate = service
                 try Task.checkCancellation()
                 try await home.replace(with: service)
@@ -38,9 +53,16 @@ final class AccountSignInModel {
                 attempt = nil
                 onSuccess()
             } catch {
+                let failure = error
                 do {
                     try await cleanup()
-                    if !Task.isCancelled { self.error = "Sign-in failed. Check your details and connection, then try again." }
+                    if !Task.isCancelled {
+                        if case AppleSignInBroker.Failure.expired = failure {
+                            self.error = "Apple sign-in timed out. Choose Continue with Apple to get a new code."
+                        } else {
+                            self.error = "Sign-in failed. Check your details and connection, then try again."
+                        }
+                    }
                 } catch {
                     self.error = "The sign-in session could not close. Please retry Cancel."
                 }
