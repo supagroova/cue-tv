@@ -29,8 +29,12 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
         try movieJourney(library: false, outcome: ("Unsupported film", "These sources use unsupported formats"))
     }
 
+    @MainActor func testPlayableSourceOnLaterPageDoesNotShowAMiss() throws {
+        try movieJourney(library: false, outcome: ("Later source film", nil))
+    }
+
     @MainActor private func movieJourney(library: Bool, browseLibrary: Bool = false, watched: Bool = false,
-                                         multiple: Bool = false, outcome: (title: String, message: String)? = nil) throws {
+                                         multiple: Bool = false, outcome: (title: String, message: String?)? = nil) throws {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment["CUE_JOURNEY_FIXTURE"] = "1"
@@ -120,13 +124,28 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
         for _ in 0..<8 where !choose.hasFocus { XCUIRemote.shared.press(.down) }
         XCTAssertTrue(choose.hasFocus)
         XCUIRemote.shared.press(.select)
-        if let outcome {
-            let message = app.staticTexts[outcome.message]
+        if let messageText = outcome?.message {
+            let message = app.staticTexts[messageText]
             XCTAssertTrue(message.waitForExistence(timeout: 10), app.debugDescription)
             XCTAssertFalse(app.staticTexts["No sources found"].exists)
             let retry = app.buttons["retry-episode-sources"]
             XCTAssertTrue(retry.exists)
             XCTAssertTrue(retry.hasFocus)
+            XCTAssertFalse(app.buttons["source-show-controls"].exists)
+            return
+        }
+        if outcome != nil {
+            let more = app.buttons["More sources"]
+            XCTAssertTrue(more.waitForExistence(timeout: 10), app.debugDescription)
+            XCTAssertFalse(app.staticTexts["No sources found"].exists)
+            XCTAssertFalse(app.staticTexts["These sources use unsupported formats"].exists)
+            XCTAssertFalse(app.buttons["source-show-controls"].exists)
+            for _ in 0..<8 where !more.hasFocus { XCUIRemote.shared.press(.down) }
+            for _ in 0..<8 where !more.hasFocus { XCUIRemote.shared.press(.up) }
+            XCTAssertTrue(more.hasFocus, app.debugDescription)
+            XCUIRemote.shared.press(.select)
+            XCTAssertTrue(app.buttons["Owned playable source on page two"].waitForExistence(timeout: 10))
+            XCTAssertTrue(app.buttons["Previous sources"].exists)
             XCTAssertFalse(app.buttons["source-show-controls"].exists)
             return
         }

@@ -10,20 +10,21 @@ root = Path(__file__).resolve().parents[2]
 media = root / 'apple-tv/Resources/PlaybackLab'
 source = media / 'episode01.mp4'
 output = media / 'hevc-tracks.mkv'
+duration = 36
 with tempfile.TemporaryDirectory() as scratch:
     srt = Path(scratch) / 'fixture.srt'
     vtt = Path(scratch) / 'fixture.vtt'
-    srt.write_text('\n'.join(f'{i+1}\n00:00:{i:02d},000 --> 00:00:{i+1:02d},000\nCue TV SRT fixture\n' for i in range(12)))
-    vtt.write_text('WEBVTT\n\n' + '\n'.join(f'00:{i:02d}.000 --> 00:{i+1:02d}.000\nCue TV WebVTT fixture\n' for i in range(12)))
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(source),
-        '-f', 'lavfi', '-i', 'sine=frequency=880:sample_rate=48000:duration=12',
+    srt.write_text('\n'.join(f'{i+1}\n00:00:{i:02d},000 --> 00:00:{i+1:02d},000\nCue TV SRT fixture\n' for i in range(duration)))
+    vtt.write_text('WEBVTT\n\n' + '\n'.join(f'00:{i:02d}.000 --> 00:{i+1:02d}.000\nCue TV WebVTT fixture\n' for i in range(duration)))
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-stream_loop', '2', '-i', str(source),
+        '-f', 'lavfi', '-i', f'sine=frequency=880:sample_rate=48000:duration={duration}',
         '-i', str(srt), '-i', str(vtt), '-map', '0:v', '-map', '0:a', '-map', '1:a',
         '-map', '2:s', '-map', '3:s', '-c:v', 'hevc_videotoolbox', '-pix_fmt', 'yuv420p',
         '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709',
         '-c:a', 'aac', '-c:s:0', 'srt', '-c:s:1', 'webvtt',
         '-metadata:s:a:0', 'title=Original tone', '-metadata:s:a:1', 'title=880 Hz alternate',
         '-metadata:s:s:0', 'title=SRT fixture', '-metadata:s:s:1', 'title=WebVTT fixture',
-        '-disposition:s:0', 'default', '-t', '12', '-fflags', '+bitexact', str(output)], check=True)
+        '-disposition:s:0', 'default', '-t', str(duration), '-fflags', '+bitexact', str(output)], check=True)
 probe = json.loads(subprocess.check_output(['ffprobe', '-v', 'error', '-show_streams',
     '-show_format', '-of', 'json', str(output)]))
 manifest = {

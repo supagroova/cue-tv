@@ -178,7 +178,7 @@ struct StandaloneHome: View {
     @State private var episodeTask: Task<Void, Never>?
     enum Screen: Hashable { case catalogs, search, settings, discover, titles, library, details, sources, feeds }
     enum Row: Hashable {
-        case setupFeed, setupAddon, settingsSources, episodeFilter, retrySources, search, searchKind(String), discover, show(String), recent(String), continuing(String), manageFeeds, feedSource(String, String), help, libraryHome, catalog(Int), title(String, String), video(String), movie(String), source(String, Int)
+        case setupFeed, setupAddon, settingsSources, episodeFilter, moreSources, retrySources, search, searchKind(String), discover, show(String), recent(String), continuing(String), manageFeeds, feedSource(String, String), help, libraryHome, catalog(Int), title(String, String), video(String), movie(String), source(String, Int)
     }
     @FocusState private var focusedRow: Row?
     @State private var rememberedRows: [Screen: Row] = [:]
@@ -939,6 +939,32 @@ struct StandaloneHome: View {
                                         }.disabled(preparingSource).focused($focusedRow, equals: .feedSource(sources.videoId, release.hash))
                                     }
                                 }
+                                if sources.offset > 0 || sources.offset + sources.items.count < sources.total {
+                                    HStack(spacing: 24) {
+                                        if sources.offset > 0 {
+                                            Button("Previous sources") {
+                                                Task {
+                                                    await model.perform(expectedRevision: state.revision) {
+                                                        try await $0.showSources(offset: max(0, sources.offset - 24), expectedRevision: $1)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        if sources.offset + sources.items.count < sources.total {
+                                            let needsNextPage = releases.isEmpty && sources.items.allSatisfy { $0.kind == .unsupported }
+                                            Button("More sources") {
+                                                Task {
+                                                    await model.perform(expectedRevision: state.revision) {
+                                                        try await $0.showSources(offset: sources.offset + sources.items.count, expectedRevision: $1)
+                                                    }
+                                                }
+                                            }
+                                            .focused($focusedRow, equals: .moreSources)
+                                            .prefersDefaultFocus(needsNextPage, in: contentFocus)
+                                        }
+                                    }
+                                    .focusSection()
+                                }
                                 ForEach(sources.groups) { group in
                                     Text(group.name).font(.headline)
                                     ForEach(group.items, id: \.index) { source in
@@ -980,8 +1006,6 @@ struct StandaloneHome: View {
                                     Button("Add showRSS feed") { openFeeds() }
                                     Button("Add sources") { openAddons() }.accessibilityIdentifier("add-sources")
                                 }
-                                if sources.offset > 0 { Button("Previous sources") { Task { await model.perform(expectedRevision: state.revision) { try await $0.showSources(offset: max(0, sources.offset - 24), expectedRevision: $1) } } } }
-                                if sources.offset + sources.items.count < sources.total { Button("More sources") { Task { await model.perform(expectedRevision: state.revision) { try await $0.showSources(offset: sources.offset + sources.items.count, expectedRevision: $1) } } } }
                             }
                         }
                     }
