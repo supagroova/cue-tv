@@ -130,7 +130,7 @@ struct VLCPlaybackSurface: UIViewRepresentable {
                 if paused { player.pause() } else { player.play() }
                 appliedPause = paused
             }
-            if let seekRequest, seekRequest != appliedSeek {
+            if let seekRequest, seekRequest != appliedSeek, player.isSeekable {
                 let target = min(max(0, seekMilliseconds), Int(Int32.max))
                 player.time = VLCTime(int: Int32(target))
                 reposition = PlaybackReposition(id: seekRequest, target: target)
