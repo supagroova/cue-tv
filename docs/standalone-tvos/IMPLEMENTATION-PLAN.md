@@ -13,7 +13,7 @@
 ## Objective and ordering
 
 The [showRSS implementation plan](SHOWRSS-IMPLEMENTATION-PLAN.md) covers
-feed import, episode matching and playback through the standalone app.
+feed import, episode matching and playback through the standalone app. The [source-first onboarding plan](SOURCE-FIRST-ONBOARDING-PLAN.md) covers setup, source-backed browsing and recovery on the same episode. The [tvOS experience plan](TVOS-EXPERIENCE-IMPLEMENTATION-PLAN.md) follows it with improvements to navigation, Home, title details and episodes.
 
 Prove raw torrent playback on the user's **Apple TV 4K A2737, 64 GB, user-reported tvOS 27.2**, before investing in account integration or catalogue UI. Normal playback must run entirely within Cue TV, without Android, DietPi, the development Mac, a paid debrid service or an external player.
 

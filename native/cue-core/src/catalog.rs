@@ -14,6 +14,7 @@ use stremio_core::{
 pub type Catalog = CatalogWithFilters<MetaItemPreview>;
 #[derive(Clone, Debug, Serialize)]
 pub struct Choice {
+    pub addon_name: String,
     pub searchable: bool,
     pub index: usize,
     pub name: String,
@@ -21,6 +22,7 @@ pub struct Choice {
 }
 #[derive(Clone, Debug, Serialize)]
 pub struct Item {
+    pub poster: Option<String>,
     pub id: String,
     pub name: String,
     pub kind: String,
@@ -32,33 +34,56 @@ pub struct View {
     pub has_more: bool,
     pub offset: usize,
 }
-pub fn choices(ctx: &Ctx, offset: usize) -> (Vec<Choice>, usize) {
-    let all: Vec<_> = ctx
+pub fn choices(ctx: &Ctx, offset: usize) -> (Vec<Choice>, usize, Vec<Choice>) {
+    let mut page = Vec::new();
+    let mut targets = Vec::new();
+    let mut search_kinds = HashSet::new();
+    let mut total = 0;
+    for (index, (catalog, addon_name)) in ctx
         .profile
         .addons
         .iter()
-        .flat_map(|a| &a.manifest.catalogs)
+        .flat_map(|addon| {
+            addon
+                .manifest
+                .catalogs
+                .iter()
+                .map(move |catalog| (catalog, &addon.manifest.name))
+        })
         .enumerate()
-        .collect();
-    (
-        all.iter()
-            .skip(offset)
-            .take(16)
-            .map(|(index, c)| Choice {
-                searchable: c.are_extra_names_supported(&["search".into()]),
-                index: *index,
-                name: c
+    {
+        total += 1;
+        let in_page = index >= offset && index - offset < 16;
+        let searchable = catalog.are_extra_names_supported(&["search".into()]);
+        let kind = match catalog.r#type.as_str() {
+            "movie" => "movie",
+            "series" => "series",
+            _ => "other",
+        };
+        let search_target = searchable && search_kinds.insert(kind);
+        if in_page || search_target {
+            let choice = Choice {
+                addon_name: addon_name.chars().take(128).collect(),
+                searchable,
+                index,
+                name: catalog
                     .name
                     .as_deref()
-                    .unwrap_or(&c.id)
+                    .unwrap_or(&catalog.id)
                     .chars()
                     .take(128)
                     .collect(),
-                kind: c.r#type.chars().take(32).collect(),
-            })
-            .collect(),
-        all.len(),
-    )
+                kind: catalog.r#type.chars().take(32).collect(),
+            };
+            if search_target {
+                targets.push(choice.clone());
+            }
+            if in_page {
+                page.push(choice);
+            }
+        }
+    }
+    (page, total, targets)
 }
 pub fn selection(ctx: &Ctx, index: usize) -> Option<Selected> {
     selection_with_search(ctx, index, None)
@@ -130,6 +155,10 @@ pub fn view(catalog: &Catalog, offset: usize) -> Option<View> {
         .skip(offset)
         .take(24)
         .map(|item| Item {
+            poster: item
+                .poster
+                .as_ref()
+                .and_then(|url| crate::details::artwork(url.as_str())),
             id: item.id.clone(),
             name: item.name.chars().take(128).collect(),
             kind: item.r#type.clone(),

@@ -86,6 +86,7 @@ pub struct Snapshot {
     pub installed_addons: Vec<InstalledAddon>,
     pub addon_sequence: u64,
     pub catalogs: Vec<crate::catalog::Choice>,
+    pub search_catalogs: Vec<crate::catalog::Choice>,
     pub catalog_total: usize,
     pub catalog_choices_offset: usize,
     pub catalog: Option<crate::catalog::View>,
@@ -805,7 +806,7 @@ fn snapshot(
     stopped: bool,
     error: Option<&'static str>,
 ) -> Snapshot {
-    let (catalogs, catalog_total) = crate::catalog::choices(ctx, catalog_choices_offset);
+    let (catalogs, catalog_total, search_catalogs) = crate::catalog::choices(ctx, catalog_choices_offset);
     Snapshot {
         sync: None,
         library: crate::library::view(&ctx.library, library_offset),
@@ -818,6 +819,7 @@ fn snapshot(
         }),
         authenticated: ctx.profile.auth.is_some(),
         catalogs,
+        search_catalogs,
         catalog_choices_offset,
         catalog_total,
         catalog: crate::catalog::view(catalog, catalog_item_offset),

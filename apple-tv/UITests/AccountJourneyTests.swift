@@ -33,7 +33,12 @@ nonisolated final class AccountJourneyTests: XCTestCase {
         XCUIRemote.shared.press(.select)
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: submit)
         waitForExpectations(timeout: 10)
-        XCTAssertTrue(app.staticTexts["Stremio · Account"].exists)
+        let browseAnyway = app.buttons["Browse anyway"]
+        if browseAnyway.exists {
+            try focus(browseAnyway, direction: .down)
+            XCUIRemote.shared.press(.select)
+        }
+        XCTAssertTrue(app.buttons["My library"].waitForExistence(timeout: 5))
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: open)
         waitForExpectations(timeout: 10)
         let library = app.buttons["My library"]
@@ -45,10 +50,11 @@ nonisolated final class AccountJourneyTests: XCTestCase {
         screenshot.lifetime = .keepAlways
         add(screenshot)
         XCUIRemote.shared.press(.menu)
-        let signOut = app.buttons["Sign out of Stremio"]
-        try focus(signOut, direction: .up)
+        try openSettings(app)
+        let signOut = app.buttons["stremio-logout"]
+        try focus(signOut, direction: .down)
         XCUIRemote.shared.press(.select)
-        XCTAssertTrue(app.staticTexts["Stremio · Guest"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Sign in to Stremio"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Sign in to Stremio"].exists)
         app.launchEnvironment["CUE_ACCOUNT_JOURNEY_EXPECT_EMPTY"] = "1"
     }
@@ -62,14 +68,15 @@ nonisolated final class AccountJourneyTests: XCTestCase {
         app.launch()
         let open = app.buttons["Sign in to Stremio"]
         XCTAssertTrue(open.waitForExistence(timeout: 20))
-        XCTAssertTrue(app.staticTexts["Stremio · Guest"].exists)
+        XCTAssertFalse(app.buttons["My library"].exists)
+        XCTAssertFalse(app.buttons["playback-lab-open"].exists)
         try focus(open, direction: .down)
         XCUIRemote.shared.press(.select)
         let email = app.textFields["account-signin-email"]
         let password = app.secureTextFields["account-signin-password"]
         let submit = app.buttons["account-signin-submit"]
         XCTAssertTrue(email.waitForExistence(timeout: 10))
-        try focus(email, direction: .up)
+        try focus(email, direction: .down)
         XCUIRemote.shared.press(.select)
         email.typeText("fixture@example.test")
         XCUIRemote.shared.press(.menu)
@@ -85,9 +92,19 @@ nonisolated final class AccountJourneyTests: XCTestCase {
         XCUIRemote.shared.press(.select)
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: submit)
         waitForExpectations(timeout: 10)
-        XCTAssertTrue(app.staticTexts["Stremio · Account"].waitForExistence(timeout: 10))
-        let catalog = app.buttons["Owned · movie"]
-        try focus(catalog, direction: .down)
+        let browseAnyway = app.buttons["Browse anyway"]
+        XCTAssertTrue(browseAnyway.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Add a showRSS feed"].exists)
+        XCTAssertTrue(app.buttons["Set up a Stremio stream add-on"].exists)
+        try focus(browseAnyway, direction: .down)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.buttons["My library"].waitForExistence(timeout: 10))
+        try focus(app.buttons["Search"], direction: .right)
+        XCUIRemote.shared.press(.select)
+        try focus(app.buttons["Browse catalogs"], direction: .down)
+        XCUIRemote.shared.press(.select)
+        let catalog = app.buttons["browse-catalog-Owned-movie"]
+        try focus(catalog, direction: .right)
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.buttons["Owned account title"].waitForExistence(timeout: 10))
         let screenshot = XCTAttachment(screenshot: app.screenshot())
@@ -95,10 +112,12 @@ nonisolated final class AccountJourneyTests: XCTestCase {
         screenshot.lifetime = .keepAlways
         add(screenshot)
         XCUIRemote.shared.press(.menu)
-        let signOut = app.buttons["Sign out of Stremio"]
-        try focus(signOut, direction: .up)
+        XCUIRemote.shared.press(.menu)
+        try openSettings(app)
+        let signOut = app.buttons["stremio-logout"]
+        try focus(signOut, direction: .down)
         XCUIRemote.shared.press(.select)
-        XCTAssertTrue(app.staticTexts["Stremio · Guest"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Sign in to Stremio"].waitForExistence(timeout: 10))
         app.launchEnvironment["CUE_ACCOUNT_JOURNEY_EXPECT_EMPTY"] = "1"
     }
 
@@ -128,8 +147,8 @@ nonisolated final class AccountJourneyTests: XCTestCase {
         XCUIRemote.shared.press(.select)
         try focus(confirm, direction: .right)
         XCUIRemote.shared.press(.select)
-        XCTAssertTrue(app.buttons["My library"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["Sign in to Stremio"].exists)
+        XCTAssertTrue(app.buttons["Sign in to Stremio"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["My library"].exists)
         XCTAssertFalse(reset.exists)
         app.launchEnvironment["CUE_ACCOUNT_JOURNEY_EXPECT_EMPTY"] = "1"
     }
@@ -178,15 +197,28 @@ nonisolated final class AccountJourneyTests: XCTestCase {
         }
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: open)
         waitForExpectations(timeout: 10)
-        XCTAssertTrue(app.staticTexts["Stremio · Account"].exists)
+        let browseAnyway = app.buttons["Browse anyway"]
+        if browseAnyway.exists {
+            try focus(browseAnyway, direction: .down)
+            XCUIRemote.shared.press(.select)
+        }
+        XCTAssertTrue(app.buttons["My library"].waitForExistence(timeout: 5))
         try focus(app.buttons["My library"], direction: .down)
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.buttons["Owned account title"].waitForExistence(timeout: 10))
         XCUIRemote.shared.press(.menu)
-        try focus(app.buttons["Sign out of Stremio"], direction: .up)
+        try openSettings(app)
+        try focus(app.buttons["stremio-logout"], direction: .down)
         XCUIRemote.shared.press(.select)
-        XCTAssertTrue(app.staticTexts["Stremio · Guest"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Sign in to Stremio"].waitForExistence(timeout: 10))
         app.launchEnvironment["CUE_ACCOUNT_JOURNEY_EXPECT_EMPTY"] = "1"
+    }
+
+    @MainActor private func openSettings(_ app: XCUIApplication) throws {
+        let settings = app.buttons["Settings"]
+        for _ in 0..<12 where !settings.hasFocus { XCUIRemote.shared.press(.up) }
+        try focus(settings, direction: .right)
+        XCUIRemote.shared.press(.select)
     }
 
     private enum NavigationFailure: Error { case missingElement, missingFocus }

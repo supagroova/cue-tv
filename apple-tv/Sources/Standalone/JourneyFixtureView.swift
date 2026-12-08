@@ -18,7 +18,7 @@ struct JourneyFixtureView: View {
     var body: some View {
         Group {
             if cleared { Text("Journey storage cleared") }
-            else if let model { StandaloneHome(model: model, feedSources: feedSources, showRSS: showRSS) }
+            else if let model { StandaloneHome(model: model, feedSources: feedSources, showRSS: showRSS, previewBrowsing: true, searchProvider: "Cue journey fixture") }
             else if failed { Text("Journey fixture could not start") }
             else { ProgressView("Installing owned fixture…") }
         }

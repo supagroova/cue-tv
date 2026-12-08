@@ -7,6 +7,7 @@ import CueCore
     }
     #if DEBUG
     @State private var showingHTTPSFixture = ProcessInfo.processInfo.environment["CUE_HTTPS_TEST_FIXTURE"] == "1"
+    private let exposesPlaybackLab = ProcessInfo.processInfo.environment["CUE_PLAYBACK_LAB"] == "1"
     @State private var showingPlaybackLab = ProcessInfo.processInfo.environment["CUE_PLAYBACK_LAB"] == "1"
     #endif
     @Environment(\.scenePhase) private var scenePhase
@@ -28,9 +29,11 @@ import CueCore
             }
             #if DEBUG
             .overlay(alignment: .topTrailing) {
-                Button("Playback Lab") { showingPlaybackLab = true }
-                    .padding(30)
-                    .accessibilityIdentifier("playback-lab-open")
+                if exposesPlaybackLab {
+                    Button("Playback Lab") { showingPlaybackLab = true }
+                        .padding(30)
+                        .accessibilityIdentifier("playback-lab-open")
+                }
             }
             .fullScreenCover(isPresented: $showingPlaybackLab) { PlaybackLabView() }
             .fullScreenCover(isPresented: $showingHTTPSFixture) {

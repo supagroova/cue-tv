@@ -18,8 +18,8 @@ nonisolated struct CoreSnapshot: Decodable, Sendable {
             [streams ? "Streams" : nil, catalogs ? "Catalogues" : nil, subtitles ? "Subtitles" : nil].compactMap { $0 }.joined(separator: " · ")
         }
     }
-    struct CatalogChoice: Decodable, Sendable { let searchable: Bool; let index: Int; let name: String; let kind: String }
-    struct CatalogItem: Decodable, Sendable { let id: String; let name: String; let kind: String }
+    struct CatalogChoice: Decodable, Sendable { let searchable: Bool; let index: Int; let name: String; let kind: String; var addonName: String? = nil }
+    struct CatalogItem: Decodable, Sendable { let id: String; let name: String; let kind: String; var poster: URL? = nil }
     struct Library: Decodable, Sendable { let items: [CatalogItem]; let offset: Int; let total: Int }
     struct Catalog: Decodable, Sendable { let status: Addon.Status; let items: [CatalogItem]; let hasMore: Bool; let offset: Int }
     struct SeriesResume: Decodable, Sendable {
@@ -28,8 +28,8 @@ nonisolated struct CoreSnapshot: Decodable, Sendable {
         let time: UInt64
         let duration: UInt64
     }
-    struct Video: Decodable, Sendable { let id: String; let title: String; let season: UInt32?; let episode: UInt32?; let watched: Bool? }
-    struct Details: Decodable, Sendable { let watched: Bool?; let status: Addon.Status; let id: String; let kind: String; let name: String?; let description: String?; let videos: [Video]; let videoTotal: Int; let videoOffset: Int; let seasons: [UInt32]; let selectedSeason: UInt32? }
+    struct Video: Decodable, Sendable { let id: String; let title: String; let season: UInt32?; let episode: UInt32?; let watched: Bool?; var thumbnail: URL? = nil; var overview: String? = nil }
+    struct Details: Decodable, Sendable { let watched: Bool?; let status: Addon.Status; let id: String; let kind: String; let name: String?; let description: String?; let videos: [Video]; let videoTotal: Int; let videoOffset: Int; let seasons: [UInt32]; let selectedSeason: UInt32?; var background: URL? = nil }
     struct Source: Decodable, Sendable {
         enum Kind: String, Decodable, Sendable { case torrent, http, unsupported }
         let addonIndex: Int?; let addonName: String?
@@ -53,6 +53,7 @@ nonisolated struct CoreSnapshot: Decodable, Sendable {
         let stopped: Bool
         let interfaceLanguage: String
         let catalogs: [CatalogChoice]
+        var searchCatalogs: [CatalogChoice]? = nil
         let catalogChoicesOffset: Int
         let catalogTotal: Int
         let sources: Sources?

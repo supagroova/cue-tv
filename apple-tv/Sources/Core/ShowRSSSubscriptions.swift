@@ -7,6 +7,7 @@ final class ShowRSSSubscriptions {
         let imdb: String
         let name: String
         let aliases: [String]
+        var poster: URL? = nil
     }
 
     nonisolated struct Feed: Codable, Identifiable, Sendable {
@@ -28,7 +29,16 @@ final class ShowRSSSubscriptions {
         let id: String
     }
 
-    var recent: [Recent] {
+    var recent: [Recent] { Array(feedEpisodes.prefix(24)) }
+    var shows: [Recent] {
+        var seen = Set<String>()
+        return feedEpisodes.filter { seen.insert($0.series.imdb).inserted }.sorted {
+            let comparison = $0.series.name.localizedStandardCompare($1.series.name)
+            return comparison == .orderedSame ? $0.series.imdb < $1.series.imdb : comparison == .orderedAscending
+        }
+    }
+
+    var feedEpisodes: [Recent] {
         let entries = feeds.flatMap { feed in
             feed.releases.compactMap { release -> Recent? in
                 guard let id = release.externalID, let series = feed.series[id],
@@ -38,7 +48,7 @@ final class ShowRSSSubscriptions {
             }
         }.sorted { ($0.release.published ?? .distantPast) > ($1.release.published ?? .distantPast) }
         var seen = Set<String>()
-        return Array(entries.filter { seen.insert($0.id).inserted }.prefix(24))
+        return entries.filter { seen.insert($0.id).inserted }
     }
 
     func unresolved(_ feed: Feed) -> [ShowRSSRelease] {
@@ -52,6 +62,7 @@ final class ShowRSSSubscriptions {
     private(set) var failed: Set<UUID> = []
     private(set) var storageUnavailable = false
     private let file: URL?
+    private var attemptedPosterRefresh = false
 
     init(file: URL? = URL.applicationSupportDirectory.appending(path: "CueShowRSS-v1.json")) {
         self.file = file
@@ -121,7 +132,10 @@ final class ShowRSSSubscriptions {
         busy = true
         defer { busy = false }
         let cutoff = Date().addingTimeInterval(-30 * 60)
-        for feed in feeds where !dueOnly || feed.refreshed < cutoff {
+        let backfill = file != nil && !attemptedPosterRefresh
+        attemptedPosterRefresh = true
+        for feed in feeds where !dueOnly || feed.refreshed < cutoff
+            || (backfill && feed.series.values.contains { $0.poster == nil }) {
             do {
                 var fresh = try await Self.load(address(for: feed), previous: feed)
                 fresh.url = feed.url
@@ -160,10 +174,17 @@ final class ShowRSSSubscriptions {
         let fresh = try await ShowRSSFeed.load(url)
         var series = previous?.series ?? [:]
         let candidates = Set(fresh.compactMap(\.externalID)).filter { $0 > 0 }.sorted()
-        for id in candidates.prefix(24) where series[id] == nil {
+        for id in candidates.prefix(24) where series[id]?.poster == nil {
             try Task.checkCancellation()
             do {
                 let match = try await lookup(id)
+                if let previous = series[id] {
+                    guard previous.imdb == match.imdb else { continue }
+                    var updated = previous
+                    updated.poster = match.poster
+                    series[id] = updated
+                    continue
+                }
                 let names = fresh.filter { $0.externalID == id }.compactMap(\.showName)
                 if !names.isEmpty && names.allSatisfy({ name in
                     ([match.name] + match.aliases).contains(where: { normalize($0) == normalize(name) })
@@ -190,6 +211,8 @@ final class ShowRSSSubscriptions {
     private nonisolated static func lookup(_ id: Int) async throws -> Series {
         struct Record: Decodable {
             struct IDs: Decodable { let imdb: String? }
+            struct Artwork: Decodable { let medium: URL? }
+            let image: Artwork?
             let id: Int
             let name: String
             let externals: IDs
@@ -201,6 +224,6 @@ final class ShowRSSSubscriptions {
               imdb.wholeMatch(of: /tt[0-9]{7,12}/) != nil else { throw ShowRSSFeed.Failure.invalidFeed }
         let aliases = try? JSONDecoder().decode([Alias].self, from: await ShowRSSFeed.fetch(root.appending(path: "akas"), limit: 128 * 1024))
         return Series(imdb: imdb, name: String(show.name.prefix(200)),
-                      aliases: (aliases ?? []).prefix(100).map { String($0.name.prefix(200)) })
+                      aliases: (aliases ?? []).prefix(100).map { String($0.name.prefix(200)) }, poster: show.image?.medium)
     }
 }

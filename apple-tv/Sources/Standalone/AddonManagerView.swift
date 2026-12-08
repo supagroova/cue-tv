@@ -6,7 +6,15 @@ struct AddonManagerView: View {
     var showRSS: ShowRSSSubscriptions? = nil
     let onClose: (Bool) -> Void
     enum Tab: String, CaseIterable { case feeds = "showRSS"; case installed = "Installed", official = "Official", community = "Community", custom = "Manifest URL" }
-    @State private var tab = Tab.installed
+    @State private var tab: Tab
+
+    init(home: StandaloneModel, showRSS: ShowRSSSubscriptions? = nil,
+         initialTab: Tab = .installed, onClose: @escaping (Bool) -> Void) {
+        self.home = home
+        self.showRSS = showRSS
+        self.onClose = onClose
+        _tab = State(initialValue: initialTab)
+    }
     @State private var query = ""
     @State private var manifest = ""
     @State private var entries: [AddonDirectory.Entry] = []
