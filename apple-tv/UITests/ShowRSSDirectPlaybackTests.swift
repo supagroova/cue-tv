@@ -27,6 +27,47 @@ nonisolated final class ShowRSSDirectPlaybackTests: XCTestCase {
         XCTAssertTrue(show.hasFocus)
     }
 
+    @MainActor func testRetryKeepsAnUnmatchedEpisodeSelected() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let remote = XCUIRemote.shared
+        app.launchEnvironment["CUE_JOURNEY_FIXTURE"] = "1"
+        app.launchEnvironment["CUE_JOURNEY_SHOWRSS"] = "1"
+        app.launchEnvironment["CUE_JOURNEY_DIRECT_EPISODE"] = "1"
+        app.launch()
+        defer { app.terminate() }
+
+        let show = app.buttons["showrss-show-tt0000042"]
+        XCTAssertTrue(show.waitForExistence(timeout: 10))
+        for _ in 0..<8 where !show.hasFocus { remote.press(.down) }
+        XCTAssertTrue(show.hasFocus)
+        remote.press(.select)
+        let filter = app.buttons["episode-source-filter"]
+        XCTAssertTrue(filter.waitForExistence(timeout: 10))
+        for _ in 0..<8 where !filter.hasFocus { remote.press(.up) }
+        XCTAssertTrue(filter.hasFocus)
+        remote.press(.select)
+
+        let episode = app.buttons["episode-tt0000042:1:1"]
+        XCTAssertTrue(episode.waitForExistence(timeout: 10))
+        for _ in 0..<8 where !episode.hasFocus { remote.press(.down) }
+        XCTAssertTrue(episode.hasFocus)
+        remote.press(.select)
+
+        let retry = app.buttons["retry-episode-sources"]
+        let identity = app.staticTexts["Season 1 · Episode 1"]
+        for _ in 0..<2 {
+            XCTAssertTrue(retry.waitForExistence(timeout: 15))
+            XCTAssertTrue(identity.exists)
+            for _ in 0..<8 where !retry.hasFocus { remote.press(.up) }
+            XCTAssertTrue(retry.hasFocus)
+            remote.press(.select)
+        }
+        XCTAssertTrue(retry.waitForExistence(timeout: 15))
+        XCTAssertTrue(identity.exists)
+        XCTAssertFalse(app.buttons["source-show-controls"].exists)
+    }
+
     @MainActor func testSingleSelectionPlaysMatchedFile() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
