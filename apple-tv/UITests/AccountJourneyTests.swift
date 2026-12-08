@@ -134,6 +134,58 @@ nonisolated final class AccountJourneyTests: XCTestCase {
         app.launchEnvironment["CUE_ACCOUNT_JOURNEY_EXPECT_EMPTY"] = "1"
     }
 
+    @MainActor func testFirstStreamAddonOpensHomeWithoutSigningInAgain() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let remote = XCUIRemote.shared
+        app.launchEnvironment["CUE_ACCOUNT_JOURNEY_FIXTURE"] = "1"
+        app.launchEnvironment["CUE_ACCOUNT_JOURNEY_FIRST_SIGN_IN"] = "1"
+        app.launchEnvironment["CUE_ACCOUNT_JOURNEY_STORAGE"] = UUID().uuidString
+        registerCleanup(app)
+        app.launch()
+        try focus(app.buttons["Sign in to Stremio"], direction: .down)
+        remote.press(.select)
+        let email = app.textFields["account-signin-email"]
+        try focus(email, direction: .down)
+        remote.press(.select)
+        email.typeText("fixture@example.test")
+        remote.press(.menu)
+        try enterPassword("fixture-password", field: app.secureTextFields["account-signin-password"], direction: .down)
+        try focus(app.buttons["account-signin-submit"], direction: .down)
+        remote.press(.select)
+
+        try focus(app.buttons["Set up a Stremio stream add-on"], direction: .down)
+        remote.press(.select)
+        let manifestTab = app.buttons["addon-tab-Manifest URL"]
+        XCTAssertTrue(manifestTab.waitForExistence(timeout: 10), app.debugDescription)
+        for _ in 0..<8 where !manifestTab.hasFocus { remote.press(.up) }
+        try focus(manifestTab, direction: .right)
+        remote.press(.select)
+        let field = app.textFields["addon-manifest-url"]
+        try focus(field, direction: .down)
+        remote.press(.select)
+        field.typeText("https://api.strem.io/fixture/stream-addon/manifest.json")
+        remote.press(.menu)
+        try focus(app.buttons["Preview add-on"], direction: .down)
+        remote.press(.select)
+
+        let install = app.buttons["install-addon"]
+        XCTAssertTrue(install.waitForExistence(timeout: 10), app.debugDescription)
+        for _ in 0..<8 where !install.hasFocus { remote.press(.up) }
+        try focus(install, direction: .down)
+        remote.press(.select)
+        XCTAssertTrue(app.staticTexts["addon-installed"].waitForExistence(timeout: 10))
+        let done = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", "addon-manager-back", "Done")).firstMatch
+        try focus(done, direction: .down)
+        remote.press(.select)
+
+        XCTAssertTrue(app.buttons["My library"].waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertFalse(app.buttons["Browse anyway"].exists)
+        XCTAssertFalse(app.buttons["Sign in to Stremio"].exists)
+        try openSettings(app)
+        XCTAssertTrue(app.buttons["stremio-logout"].exists)
+    }
+
     @MainActor func testUnreadableSelectionRequiresConfirmationAndReturnsToGuest() throws {
         let app = XCUIApplication()
         app.launchEnvironment["CUE_ACCOUNT_JOURNEY_FIXTURE"] = "1"
