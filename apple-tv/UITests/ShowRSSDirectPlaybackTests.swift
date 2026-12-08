@@ -58,6 +58,28 @@ nonisolated final class ShowRSSDirectPlaybackTests: XCTestCase {
 
         let retry = app.buttons["retry-episode-sources"]
         let identity = app.staticTexts["Season 1 · Episode 1"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 15))
+        XCTAssertTrue(identity.exists)
+        let feedSetup = app.buttons["Add showRSS feed"]
+        for _ in 0..<8 where !feedSetup.hasFocus { remote.press(.down) }
+        XCTAssertTrue(feedSetup.hasFocus)
+        remote.press(.select)
+        XCTAssertTrue(app.secureTextFields["showrss-feed-url"].waitForExistence(timeout: 10))
+        remote.press(.menu)
+        XCTAssertTrue(retry.waitForExistence(timeout: 10))
+        XCTAssertTrue(identity.exists)
+
+        let addonSetup = app.buttons["add-sources"]
+        for _ in 0..<8 where !addonSetup.hasFocus { remote.press(.down) }
+        for _ in 0..<8 where !addonSetup.hasFocus { remote.press(.up) }
+        XCTAssertTrue(addonSetup.hasFocus)
+        remote.press(.select)
+        XCTAssertTrue(app.buttons["addon-tab-Installed"].waitForExistence(timeout: 10))
+        remote.press(.menu)
+        XCTAssertTrue(retry.waitForExistence(timeout: 10))
+        XCTAssertTrue(identity.exists)
+        XCTAssertFalse(app.buttons["source-show-controls"].exists)
+
         for _ in 0..<2 {
             XCTAssertTrue(retry.waitForExistence(timeout: 15))
             XCTAssertTrue(identity.exists)
