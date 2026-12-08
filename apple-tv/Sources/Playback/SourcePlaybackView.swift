@@ -4,6 +4,8 @@ import VLCKit
 struct SourcePlaybackView: View {
     private struct DiscoveryKey: Hashable { let generation: UUID?; let ready: Bool }
     let request: CorePlaybackRequest
+    var title: String? = nil
+    var episodeLabel: String? = nil
     var resumeAutomatically = false
     var episode: ShowRSSEpisodeMatcher.Number? = nil
     var acquireAccounting: (@MainActor () async -> PlaybackAccountingOwner?)? = nil
@@ -201,66 +203,170 @@ struct SourcePlaybackView: View {
                     .accessibilityIdentifier("source-show-controls")
 
             } else {
-                VStack(spacing: 18) {
-                    if overlay == .transport {
-                        HStack {
-                            Text("\(milliseconds / 1000)s").monospacedDigit().accessibilityIdentifier("source-playback-time")
-                                .accessibilityValue(durationMilliseconds > 0 ? "Duration: \(durationMilliseconds / 1000) seconds" : "Duration unknown")
-                            ProgressView(value: Double(max(0, min(milliseconds, durationMilliseconds))),
-                                         total: Double(max(1, durationMilliseconds)))
-                            Text(durationMilliseconds > 0 ? "\(durationMilliseconds / 1000)s" : "—").monospacedDigit()
-                        }
-                        HStack {
-                            Button("Back 10 seconds") { seek(to: max(0, milliseconds - 10000)) }
-                            Button(paused ? "Resume" : "Pause") { paused.toggle() }.focused($playerFocus, equals: .transport)
-                            Button("Forward 10 seconds") { seek(to: min(durationMilliseconds > 0 ? durationMilliseconds - 1 : Int(Int32.max), milliseconds + 10000)) }
-                            Button("Audio & Subtitles") { overlay = .settings; playerFocus = .settings }
-                            if model.diagnostics != nil {
-                                Button("Playback details") { overlay = .diagnostics; playerFocus = .diagnostics }
-                            }
-                            Button("Hide controls", action: hideControls)
-                        }
-                    } else if overlay == .settings {
-                        Text("Audio & Subtitles").font(.title2)
-                        HStack {
-                            Button("Done", action: showTransport).focused($playerFocus, equals: .settings)
-                            if audioCount > 1 { Button("Next audio track") { audio = (audio + 1) % audioCount } }
-                            if subtitleCount > 0 { Button("Next embedded subtitle") { subtitles.disable(); subtitle = subtitle + 1 >= subtitleCount ? -1 : subtitle + 1 } }
-                        }
-                        if !subtitleChoices.isEmpty || subtitleCount > 0 {
-                            ScrollView(.horizontal) {
-                                HStack {
-                                    Button("Subtitles off") { subtitles.disable(); subtitle = -1 }
-                                    ForEach(Array(subtitleChoices.enumerated()), id: \.offset) { _, track in
-                                        Button(track.label ?? track.language) { subtitle = -1; Task { await subtitles.choose(track) } }
-                                    }
-                                }.padding(16)
-                            }
-                        }
-                        if subtitles.loading { Text("Loading subtitles…") }
-                        if let error = subtitles.error ?? subtitles.discoveryError { Text(error) }
-                    } else {
-                        if let diagnostic = model.diagnostics {
-                            VStack(spacing: 4) {
-                                Text("Engine: \(diagnostic.engineState.rawValue) · Peers: \(diagnostic.livePeers.map(String.init) ?? "Unknown") · Download: \(diagnostic.downloadBytesPerSecond.map { "\($0 / 1024) KiB/s" } ?? "Unknown")")
-                                Text("Verified: \(diagnostic.verifiedBytes / 1024) / \(diagnostic.totalBytes / 1024) KiB · Cache allocated: \(diagnostic.cacheAllocatedBytes.map { "\($0 / 1024) KiB" } ?? "Unknown")")
-                                Text("Decoder buffer readiness: \(bufferingProgress.map { "\(Int($0 * 100))%" } ?? "Unknown")")
-                            }.font(.caption).monospacedDigit().accessibilityElement(children: .combine)
-                                .accessibilityIdentifier("source-diagnostics")
-                        }
-
-                        Button("Done", action: showTransport).focused($playerFocus, equals: .diagnostics)
-                    }
-                }
-                .padding(32)
-                .background(.black.opacity(0.82), in: RoundedRectangle(cornerRadius: 28))
-                .padding(.horizontal, 72).padding(.bottom, 50)
+                playbackOverlay
             }
         }
         .ignoresSafeArea()
         .onMoveCommand { _ in if overlay == .hidden { showTransport() } }
         .defaultFocus($playerFocus, .video)
         .onAppear { playerFocus = .video }
+    }
+
+    private var playbackOverlay: some View {
+        VStack(alignment: .trailing, spacing: 20) {
+            switch overlay {
+            case .settings: trackPanel
+            case .diagnostics: detailsPanel
+            case .transport, .hidden: EmptyView()
+            }
+            HStack(alignment: .bottom, spacing: 28) {
+                if let title {
+                    VStack(alignment: .leading, spacing: 4) {
+                        if let episodeLabel { Text(episodeLabel).font(.caption).foregroundStyle(.secondary) }
+                        Text(title).font(.title2.weight(.semibold)).lineLimit(1)
+                            .accessibilityIdentifier("source-playback-title")
+                    }
+                }
+                Spacer()
+                HStack(spacing: 14) {
+                    transportButton("Back 10 seconds", icon: "gobackward.10") {
+                        seek(to: max(0, milliseconds - 10000))
+                    }
+                    transportButton(paused ? "Resume" : "Pause", icon: paused ? "play.fill" : "pause.fill") {
+                        paused.toggle()
+                    }.focused($playerFocus, equals: .transport)
+                    transportButton("Forward 10 seconds", icon: "goforward.10") {
+                        seek(to: min(durationMilliseconds > 0 ? durationMilliseconds - 1 : Int(Int32.max), milliseconds + 10000))
+                    }
+                    transportButton("Audio & Subtitles", icon: "captions.bubble") {
+                        overlay = .settings
+                        playerFocus = .settings
+                    }
+                    if model.diagnostics != nil {
+                        transportButton("Playback details", icon: "info.circle") {
+                            overlay = .diagnostics
+                            playerFocus = .diagnostics
+                        }
+                    }
+                }
+            }
+            .disabled(overlay != .transport)
+            VStack(spacing: 10) {
+                ProgressView(value: Double(max(0, min(milliseconds, durationMilliseconds))),
+                             total: Double(max(1, durationMilliseconds)))
+                    .tint(.white).accessibilityHidden(true)
+                HStack {
+                    Text(Self.clockText(milliseconds))
+                        .accessibilityIdentifier("source-playback-time")
+                        .accessibilityValue(durationMilliseconds > 0 ? "Duration: \(durationMilliseconds / 1000) seconds" : "Duration unknown")
+                    Spacer()
+                    Text(durationMilliseconds > 0 ? "−" + Self.clockText(durationMilliseconds - milliseconds) : "—")
+                        .accessibilityLabel(durationMilliseconds > 0
+                            ? "\(max(0, durationMilliseconds - milliseconds) / 1000) seconds remaining" : "Duration unknown")
+                }.font(.caption).monospacedDigit()
+            }
+        }
+        .padding(.horizontal, 92).padding(.bottom, 54)
+        .background(alignment: .bottom) {
+            LinearGradient(stops: [
+                .init(color: .black.opacity(0.94), location: 0),
+                .init(color: .black.opacity(0.6), location: 0.6),
+                .init(color: .clear, location: 1)
+            ], startPoint: .bottom, endPoint: .top)
+                .frame(height: 285)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private func transportButton(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 26, weight: .semibold))
+                .frame(width: 44, height: 38)
+        }
+        .buttonStyle(.bordered)
+        .accessibilityLabel(title)
+    }
+
+    private var trackPanel: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Audio & Subtitles").font(.headline)
+                Spacer(minLength: 8)
+                transportButton("Done", icon: "xmark", action: showTransport)
+                    .focused($playerFocus, equals: .settings)
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    if audioCount > 1 {
+                        Text("Audio").font(.caption).foregroundStyle(.secondary)
+                        ForEach(0..<audioCount, id: \.self) { index in
+                            trackButton("Audio track \(index + 1)", selected: audio == index) { audio = index }
+                        }
+                    }
+                    Text("Subtitles").font(.caption).foregroundStyle(.secondary)
+                    trackButton("Subtitles off", selected: subtitle < 0 && subtitles.selectionID == nil) { subtitles.disable(); subtitle = -1 }
+                    ForEach(0..<subtitleCount, id: \.self) { index in
+                        trackButton("Embedded subtitle \(index + 1)", selected: subtitle == index) {
+                            subtitles.disable(); subtitle = index
+                        }
+                    }
+                    ForEach(Array(subtitleChoices.enumerated()), id: \.offset) { _, track in
+                        trackButton(track.label ?? track.language, selected: subtitles.isSelected(track)) {
+                            subtitle = -1
+                            Task { await subtitles.choose(track) }
+                        }
+                    }
+                }.padding(16)
+            }.frame(maxHeight: 295)
+            if subtitles.loading { Text("Loading subtitles…").font(.caption) }
+            if let error = subtitles.error ?? subtitles.discoveryError { Text(error).font(.caption) }
+        }
+        .padding(22)
+        .frame(width: 500)
+        .background(.black.opacity(0.84), in: RoundedRectangle(cornerRadius: 24))
+        .focusSection()
+    }
+
+    private func trackButton(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                Text(title).font(.caption).lineLimit(2)
+                Spacer()
+                if selected { Image(systemName: "checkmark").accessibilityHidden(true) }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private var detailsPanel: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Playback details").font(.headline)
+                Spacer(minLength: 12)
+                transportButton("Done", icon: "xmark", action: showTransport)
+                    .focused($playerFocus, equals: .diagnostics)
+            }
+            if let diagnostic = model.diagnostics {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Engine: \(diagnostic.engineState.rawValue) · Peers: \(diagnostic.livePeers.map(String.init) ?? "Unknown") · Download: \(diagnostic.downloadBytesPerSecond.map { "\($0 / 1024) KiB/s" } ?? "Unknown")")
+                    Text("Verified: \(diagnostic.verifiedBytes / 1024) / \(diagnostic.totalBytes / 1024) KiB · Cache allocated: \(diagnostic.cacheAllocatedBytes.map { "\($0 / 1024) KiB" } ?? "Unknown")")
+                    Text("Decoder buffer readiness: \(bufferingProgress.map { "\(Int($0 * 100))%" } ?? "Unknown")")
+                }.font(.caption).monospacedDigit().accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("source-diagnostics")
+            }
+        }
+        .padding(24)
+        .frame(width: 720)
+        .background(.black.opacity(0.84), in: RoundedRectangle(cornerRadius: 24))
+    }
+
+    private static func clockText(_ milliseconds: Int) -> String {
+        let seconds = max(0, milliseconds / 1000)
+        if seconds >= 3600 { return String(format: "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60) }
+        return String(format: "%d:%02d", seconds / 60, seconds % 60)
     }
 
     private func showTransport() {

@@ -269,10 +269,15 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
             revealControls()
             let clock = app.staticTexts["source-playback-time"]
             XCTAssertTrue(clock.waitForExistence(timeout: 25))
-            expectation(for: NSPredicate { _, _ in clock.exists && (Int(clock.label.dropLast()) ?? 0) >= (abrupt ? 20 : (resume ? 8 : 3)) }, evaluatedWith: nil)
+            expectation(for: NSPredicate { _, _ in clock.exists && (clock.playbackSeconds ?? 0) >= (abrupt ? 20 : (resume ? 8 : 3)) }, evaluatedWith: nil)
             waitForExpectations(timeout: abrupt ? 30 : 20)
             XCTAssertFalse(app.staticTexts["source-playback-error"].exists)
             XCTAssertEqual(clock.value as? String, "Duration: 36 seconds", "Duration must come from the selected decoded fixture")
+            XCTAssertEqual(app.staticTexts["source-playback-title"].label, "Owned series 2")
+            let transportFrame = XCTAttachment(screenshot: app.screenshot())
+            transportFrame.name = "Full-screen playback transport"
+            transportFrame.lifetime = .keepAlways
+            add(transportFrame)
             openPlayerOption("Playback details")
             let diagnostics = app.descendants(matching: .any).matching(identifier: "source-diagnostics").firstMatch
             XCTAssertTrue(diagnostics.waitForExistence(timeout: 5))
@@ -310,8 +315,12 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
                 openPlayerOption("Audio & Subtitles")
                 XCUIRemote.shared.press(.down)
                 let english = app.buttons["Owned English"]
-                for _ in 0..<4 where !english.hasFocus { XCUIRemote.shared.press(.right) }
+                for _ in 0..<4 where !english.hasFocus { XCUIRemote.shared.press(.down) }
                 XCTAssertTrue(english.hasFocus)
+                let tracksFrame = XCTAttachment(screenshot: app.screenshot())
+                tracksFrame.name = "Playback subtitles panel"
+                tracksFrame.lifetime = .keepAlways
+                add(tracksFrame)
                 XCUIRemote.shared.press(.select)
                 XCUIRemote.shared.press(.menu)
                 XCUIRemote.shared.press(.menu)
@@ -324,18 +333,19 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
                 add(subtitleFrame)
                 revealControls()
                 openPlayerOption("Audio & Subtitles")
-                XCUIRemote.shared.press(.down)
-                XCTAssertTrue(app.buttons["Subtitles off"].hasFocus)
+                let subtitlesOff = app.buttons["Subtitles off"]
+                for _ in 0..<4 where !subtitlesOff.hasFocus { XCUIRemote.shared.press(.down) }
+                XCTAssertTrue(subtitlesOff.hasFocus)
                 XCUIRemote.shared.press(.select)
                 XCUIRemote.shared.press(.menu)
                 XCUIRemote.shared.press(.menu)
                 expectation(for: NSPredicate { _, _ in (try? self.brightVideoPixels(app)) == 0 }, evaluatedWith: nil)
                 waitForExpectations(timeout: 5)
                 revealControls()
-                let positionBeforeReselect = Int(clock.label.dropLast()) ?? 0
+                let positionBeforeReselect = clock.playbackSeconds ?? 0
                 openPlayerOption("Audio & Subtitles")
                 XCUIRemote.shared.press(.down)
-                XCUIRemote.shared.press(.right)
+                for _ in 0..<4 where !english.hasFocus { XCUIRemote.shared.press(.down) }
                 XCTAssertTrue(english.hasFocus)
                 XCUIRemote.shared.press(.select)
                 XCUIRemote.shared.press(.menu)
@@ -343,11 +353,11 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
                 expectation(for: hasCaption, evaluatedWith: nil)
                 waitForExpectations(timeout: 5)
                 revealControls()
-                XCTAssertGreaterThanOrEqual(Int(clock.label.dropLast()) ?? 0, positionBeforeReselect - 1)
+                XCTAssertGreaterThanOrEqual(clock.playbackSeconds ?? 0, positionBeforeReselect - 1)
                 XCUIRemote.shared.press(.down)
             }
             if feed {
-                let beforeSeek = try XCTUnwrap(Int(clock.label.dropLast()))
+                let beforeSeek = try XCTUnwrap(clock.playbackSeconds)
                 let forward = app.buttons["Forward 10 seconds"]
                 let pause = app.buttons["Pause"]
                 let back = app.buttons["Back 10 seconds"]
@@ -357,10 +367,10 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
                 for _ in 0..<3 where !forward.hasFocus { XCUIRemote.shared.press(.right) }
                 XCTAssertTrue(forward.hasFocus, app.debugDescription)
                 XCUIRemote.shared.press(.select)
-                expectation(for: NSPredicate { _, _ in (Int(clock.label.dropLast()) ?? 0) >= beforeSeek + 8 }, evaluatedWith: nil)
+                expectation(for: NSPredicate { _, _ in (clock.playbackSeconds ?? 0) >= beforeSeek + 8 }, evaluatedWith: nil)
                 waitForExpectations(timeout: 10)
             }
-            let lastVisibleSeconds = try XCTUnwrap(Int(clock.label.dropLast()))
+            let lastVisibleSeconds = try XCTUnwrap(clock.playbackSeconds)
             if abrupt {
                 let namespace = try XCTUnwrap(app.launchEnvironment["CUE_JOURNEY_STORAGE"])
                 CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
@@ -420,10 +430,10 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
                 chooseFeedFile()
                 revealControls()
                 XCTAssertTrue(clock.waitForExistence(timeout: 25))
-                expectation(for: NSPredicate { _, _ in clock.exists && (Int(clock.label.dropLast()) ?? 0) >= savedSeconds - 1 }, evaluatedWith: nil)
+                expectation(for: NSPredicate { _, _ in clock.exists && (clock.playbackSeconds ?? 0) >= savedSeconds - 1 }, evaluatedWith: nil)
                 waitForExpectations(timeout: 5)
                 if relaunch {
-                    let resumedSeconds = try XCTUnwrap(Int(clock.label.dropLast()))
+                    let resumedSeconds = try XCTUnwrap(clock.playbackSeconds)
                     print("CUE_RESUME_MEASUREMENT last=\(lastVisibleSeconds) restored=\(savedSeconds) resumed=\(resumedSeconds)")
                 }
                 XCTAssertFalse(app.staticTexts["source-accounting-error"].exists)
@@ -441,9 +451,9 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
                 chooseFeedFile()
                 revealControls()
                 XCTAssertTrue(clock.waitForExistence(timeout: 25))
-                expectation(for: NSPredicate { _, _ in clock.exists && (Int(clock.label.dropLast()) ?? 0) >= 1 }, evaluatedWith: nil)
+                expectation(for: NSPredicate { _, _ in clock.exists && (clock.playbackSeconds ?? 0) >= 1 }, evaluatedWith: nil)
                 waitForExpectations(timeout: 5)
-                XCTAssertLessThan(try XCTUnwrap(Int(clock.label.dropLast())), 5, "Restart must decode from the beginning, not the saved position")
+                XCTAssertLessThan(try XCTUnwrap(clock.playbackSeconds), 5, "Restart must decode from the beginning, not the saved position")
                 XCTAssertFalse(app.staticTexts["source-accounting-error"].exists)
                 XCUIRemote.shared.press(.menu)
                 XCUIRemote.shared.press(.menu)

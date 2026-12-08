@@ -28,7 +28,7 @@ nonisolated final class ShowRSSDirectPlaybackTests: XCTestCase {
         remote.press(.up)
         let clock = app.staticTexts["source-playback-time"]
         XCTAssertTrue(clock.waitForExistence(timeout: 5))
-        let advancing = NSPredicate { _, _ in (Int(clock.label.dropLast()) ?? 0) >= 3 }
+        let advancing = NSPredicate { _, _ in (clock.playbackSeconds ?? 0) >= 3 }
         expectation(for: advancing, evaluatedWith: nil)
         waitForExpectations(timeout: 15)
         remote.press(.menu)
@@ -57,7 +57,7 @@ nonisolated final class ShowRSSDirectPlaybackTests: XCTestCase {
         XCTAssertTrue(app.buttons["source-show-controls"].waitForExistence(timeout: 25))
         remote.press(.up)
         XCTAssertTrue(clock.waitForExistence(timeout: 5))
-        XCTAssertGreaterThanOrEqual(Int(clock.label.dropLast()) ?? 0, 3)
+        XCTAssertGreaterThanOrEqual(clock.playbackSeconds ?? 0, 3)
         remote.press(.menu)
         remote.press(.menu)
     }
