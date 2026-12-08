@@ -67,7 +67,7 @@ case "$journey_test" in
     ;;
 esac
 case "$journey_test" in
-  StandaloneJourneyTests|StandaloneJourneyTests/testBackDuringSourceLookupNeverStartsPlayback)
+  StandaloneJourneyTests|StandaloneJourneyTests/testBackDuringSourceLookupNeverStartsPlayback|StandaloneJourneyTests/testHomeDuringSourceLookupNeverStartsPlayback)
     python3 scripts/fixtures/serve-addon.py --port 42533 --delay-film-sources --multiple-film-sources &
     delayed_pid=$!
     wait_for_addon 42533 "$delayed_pid"
@@ -85,6 +85,8 @@ if [[ -n "$multiple_pid" ]]; then
     python3 -c 'import json, sys; counts = json.load(sys.stdin); assert counts == {"stream": 1, "announce": 0}, counts; print("The film source picker made one lookup and no tracker requests.")'
 fi
 if [[ -n "$delayed_pid" ]]; then
+  expected_lookups=2
+  [[ "$journey_test" != StandaloneJourneyTests ]] || expected_lookups=4
   curl --fail --silent http://127.0.0.1:42533/request-counts |
-    python3 -c 'import json, sys; counts = json.load(sys.stdin); assert counts == {"stream": 2, "announce": 0}, counts; print("Reopening sources made a fresh lookup and no tracker request.")'
+    python3 -c 'import json, sys; counts = json.load(sys.stdin); assert counts == {"stream": int(sys.argv[1]), "announce": 0}, counts; print("Reopening sources made a fresh lookup and no tracker request.")' "$expected_lookups"
 fi
