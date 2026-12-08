@@ -98,10 +98,27 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 body = {"metas": [{"id": f"cue-owned-{n}", "name": f"Owned series {n}", "type": "series"} for n in (1, 2, 3)]}
         elif path == "/catalog/movie/films.json":
-            body = {"metas": [{"id": "cue-owned-film", "name": "Owned film", "type": "movie"}]}
-        elif path == "/meta/movie/cue-owned-film.json":
-            body = {"meta": {"id": "cue-owned-film", "type": "movie", "name": "Owned film",
+            films = [{"id": "cue-owned-film", "name": "Owned film", "type": "movie"}]
+            if self.server.source_outcomes:
+                films.extend([
+                    {"id": "cue-owned-failed-film", "name": "Unavailable film", "type": "movie"},
+                    {"id": "cue-owned-unsupported-film", "name": "Unsupported film", "type": "movie"},
+                ])
+            body = {"metas": films}
+        elif path.startswith("/meta/movie/") and path.endswith("film.json"):
+            films = {"cue-owned-film": "Owned film", "cue-owned-failed-film": "Unavailable film",
+                     "cue-owned-unsupported-film": "Unsupported film"}
+            identity = path.rsplit("/", 1)[1][:-5]
+            if identity not in films:
+                self.send_error(404)
+                return
+            body = {"meta": {"id": identity, "type": "movie", "name": films[identity],
                              "description": "Owned film without episode metadata"}}
+        elif path == "/stream/movie/cue-owned-failed-film.json":
+            self.send_error(503)
+            return
+        elif path == "/stream/movie/cue-owned-unsupported-film.json":
+            body = {"streams": [{"name": "Owned external source", "externalUrl": "https://example.invalid/fixture"}]}
         elif path == "/stream/movie/cue-owned-film.json":
             tracker = f"tracker:http://127.0.0.1:{self.server.server_port}/announce"
             films = [{"name": "Owned film peer fixture", "infoHash": INFO_HASH, "fileIdx": 0, "sources": [tracker]}]
@@ -147,6 +164,7 @@ if __name__ == "__main__":
     parser.add_argument("--fixture-manifest", type=Path)
     parser.add_argument("--port", type=int, default=42427)
     parser.add_argument("--multiple-film-sources", action="store_true")
+    parser.add_argument("--source-outcomes", action="store_true")
     args = parser.parse_args()
     if args.fixture_manifest:
         INFO_HASH = json.loads(args.fixture_manifest.read_text())["infoHash"]
@@ -154,4 +172,5 @@ if __name__ == "__main__":
             raise ValueError("Invalid owned fixture hash")
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     server.multiple_film_sources = args.multiple_film_sources
+    server.source_outcomes = args.source_outcomes
     server.serve_forever()

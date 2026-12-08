@@ -1393,3 +1393,7 @@ The isolated showRSS test opened feed setup and the installed add-on manager fro
 ### Install a source from the episode miss screen
 
 The owned simulator installed a custom loopback add-on from an unmatched Season 1, Episode 1. Done returned directly to the same episode, whose sources refreshed automatically. The new source remained selectable without starting playback, and selecting it advanced playback over the owned torrent peer. The source picker retains the episode heading when matches appear. Xcode result: Test-SittingRoomTV-2026.12.08_20-44-41-+0100.xcresult. GitHub CI and physical Apple TV verification remain pending.
+
+### Provider failure and unsupported sources
+
+The isolated simulator confirmed that a provider HTTP 503 produces Sources unavailable, and an external-only stream produces These sources use unsupported formats. Both focus Retry sources, keep the player closed, and avoid using the completed-empty message. Xcode result: Test-SittingRoomTV-2026.12.08_20-47-15-+0100.xcresult. The harness passed 29 tests. GitHub CI and physical Apple TV verification remain pending.

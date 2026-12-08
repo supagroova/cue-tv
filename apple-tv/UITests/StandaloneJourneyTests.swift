@@ -21,12 +21,21 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
     @MainActor func testFilmWatchedStateCanBeChangedAndSurvivesReturningToDetails() throws { try movieJourney(library: false, watched: true) }
     @MainActor func testMovieWithSeveralSourcesOffersAChoice() throws { try movieJourney(library: false, multiple: true) }
 
+    @MainActor func testProviderFailureOffersRetry() throws {
+        try movieJourney(library: false, outcome: ("Unavailable film", "Sources unavailable"))
+    }
+
+    @MainActor func testUnsupportedSourcesHaveTheirOwnExplanation() throws {
+        try movieJourney(library: false, outcome: ("Unsupported film", "These sources use unsupported formats"))
+    }
+
     @MainActor private func movieJourney(library: Bool, browseLibrary: Bool = false, watched: Bool = false,
-                                         multiple: Bool = false) throws {
+                                         multiple: Bool = false, outcome: (title: String, message: String)? = nil) throws {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment["CUE_JOURNEY_FIXTURE"] = "1"
         if multiple { app.launchEnvironment["CUE_JOURNEY_FIXTURE_PORT"] = "42529" }
+        if outcome != nil { app.launchEnvironment["CUE_JOURNEY_FIXTURE_PORT"] = "42531" }
         app.launch()
         openCatalogBrowser(app)
         let catalog = app.buttons["browse-catalog-Owned films-movie"]
@@ -35,9 +44,11 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
         for _ in 0..<8 where !catalog.hasFocus { XCUIRemote.shared.press(.up) }
         XCTAssertTrue(catalog.hasFocus)
         XCUIRemote.shared.press(.select)
-        let title = app.buttons["Owned film"]
+        let title = app.buttons[outcome?.title ?? "Owned film"]
         XCTAssertTrue(title.waitForExistence(timeout: 5))
-        for _ in 0..<8 where !title.hasFocus { XCUIRemote.shared.press(.down) }
+        let first = app.buttons["Owned film"]
+        for _ in 0..<8 where !title.hasFocus && !first.hasFocus { XCUIRemote.shared.press(.down) }
+        for _ in 0..<8 where !title.hasFocus { XCUIRemote.shared.press(.right) }
         XCTAssertTrue(title.hasFocus)
         XCUIRemote.shared.press(.select)
         if library {
@@ -109,6 +120,16 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
         for _ in 0..<8 where !choose.hasFocus { XCUIRemote.shared.press(.down) }
         XCTAssertTrue(choose.hasFocus)
         XCUIRemote.shared.press(.select)
+        if let outcome {
+            let message = app.staticTexts[outcome.message]
+            XCTAssertTrue(message.waitForExistence(timeout: 10), app.debugDescription)
+            XCTAssertFalse(app.staticTexts["No sources found"].exists)
+            let retry = app.buttons["retry-episode-sources"]
+            XCTAssertTrue(retry.exists)
+            XCTAssertTrue(retry.hasFocus)
+            XCTAssertFalse(app.buttons["source-show-controls"].exists)
+            return
+        }
         if multiple {
             let alternative = app.buttons["Owned alternate film source"]
             XCTAssertTrue(alternative.waitForExistence(timeout: 10))
