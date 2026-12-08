@@ -130,6 +130,26 @@ struct StandaloneHome: View {
                              feedCount: matchingReleases(state, videoID: sources.videoId).count)
     }
 
+    @State private var retryingSources: Task<Void, Never>?
+
+    private func retrySources(_ state: CoreSnapshot.Model, sources: CoreSnapshot.Sources) {
+        guard retryingSources == nil, !sources.loading,
+              let details = state.details, let session = model.snapshot?.session else { return }
+        let index = details.videos.firstIndex { $0.id == sources.videoId }
+        guard index != nil || (details.kind == "movie" && details.videoTotal == 0 && details.id == sources.videoId)
+        else { return }
+        retryingSources = Task {
+            defer { retryingSources = nil }
+            let admitted = await model.perform(expectedRevision: state.revision) {
+                try await $0.loadSources(videoIndex: index, expectedRevision: $1)
+            }
+            guard admitted, !Task.isCancelled, screen == .sources,
+                  model.snapshot?.session == session, model.snapshot?.model?.details?.id == details.id else { return }
+            attemptedAutomaticSource = false
+            automaticSource = AutomaticSource(videoID: sources.videoId, previousRevision: state.revision)
+        }
+    }
+
     private struct AutomaticSource {
         let videoID: String
         let previousRevision: UInt64
@@ -145,7 +165,7 @@ struct StandaloneHome: View {
     @State private var episodeTask: Task<Void, Never>?
     enum Screen: Hashable { case catalogs, search, settings, discover, titles, library, details, sources, feeds }
     enum Row: Hashable {
-        case search, searchKind(String), discover, show(String), recent(String), continuing(String), manageFeeds, feedSource(String, String), help, libraryHome, catalog(Int), title(String, String), video(String), movie(String), source(String, Int)
+        case retrySources, search, searchKind(String), discover, show(String), recent(String), continuing(String), manageFeeds, feedSource(String, String), help, libraryHome, catalog(Int), title(String, String), video(String), movie(String), source(String, Int)
     }
     @FocusState private var focusedRow: Row?
     @State private var rememberedRows: [Screen: Row] = [:]
@@ -154,6 +174,7 @@ struct StandaloneHome: View {
     }
     private func goBack() {
         episodeTask?.cancel()
+        retryingSources?.cancel()
         switch screen {
         case .sources:
             automaticSource = nil
@@ -879,16 +900,16 @@ struct StandaloneHome: View {
                                     if sources.status == .failed || sources.providerFailed == true { Text("Sources unavailable") }
                                     else if sources.total == 0 { Text("No sources found") }
                                     else { Text("These sources use unsupported formats") }
-                                    Button("Retry sources") {
-                                        let index = state.details?.videos.firstIndex { $0.id == sources.videoId }
-                                        guard index != nil || state.details?.kind == "movie" else { return }
-                                        Task {
-                                            if await model.perform(expectedRevision: state.revision, { try await $0.loadSources(videoIndex: index, expectedRevision: $1) }) {
-                                                attemptedAutomaticSource = false
-                                                automaticSource = AutomaticSource(videoID: sources.videoId, previousRevision: state.revision)
-                                            }
+                                    Button("Retry sources") { retrySources(state, sources: sources) }
+                                        .disabled(retryingSources != nil)
+                                        .focused($focusedRow, equals: .retrySources)
+                                        .prefersDefaultFocus(true, in: contentFocus)
+                                        .accessibilityIdentifier("retry-episode-sources")
+                                        .task(id: sources.videoId) {
+                                            await Task.yield()
+                                            guard !Task.isCancelled, screen == .sources else { return }
+                                            focusedRow = .retrySources
                                         }
-                                    }
                                     Button("Add showRSS feed") { openFeeds() }
                                     Button("Add sources") { openAddons() }.accessibilityIdentifier("add-sources")
                                 }
@@ -941,8 +962,17 @@ struct StandaloneHome: View {
             Text("This clears the unreadable sign-in selection so you can continue as a guest or sign in again. Existing encrypted account data stays on this Apple TV; unsynced changes are not restored by signing in again.")
         }
         .onExitCommand(perform: backAction)
-        .onDisappear { episodeTask?.cancel() }
-        .onChange(of: model.snapshot?.session) { _, _ in checkedAvailability.removeAll() }
+        .onDisappear {
+            episodeTask?.cancel()
+            retryingSources?.cancel()
+        }
+        .onChange(of: model.snapshot?.session) { _, _ in
+            checkedAvailability.removeAll()
+            retryingSources?.cancel()
+        }
+        .onChange(of: screen) { _, next in
+            if next != .sources { retryingSources?.cancel() }
+        }
         .onChange(of: model.snapshot?.model?.addonSequence) { _, _ in checkedAvailability.removeAll() }
         .onChange(of: model.snapshot?.model?.sync?.reauthSequence) { _, _ in checkedAvailability.removeAll() }
         .task(id: screen == .sources ? model.snapshot?.model?.revision : nil) {
@@ -978,12 +1008,15 @@ struct StandaloneHome: View {
         .task(id: restart) { await model.run() }
         .task(id: scenePhase) {
             if scenePhase == .active { await model.retrySync() }
-            else if scenePhase == .background { episodeTask?.cancel() }
+            else if scenePhase == .background {
+                episodeTask?.cancel()
+                retryingSources?.cancel()
+            }
         }
         .fullScreenCover(isPresented: $showAddons) {
             AddonManagerView(home: model, showRSS: showRSS, initialTab: initialAddonTab, onClose: { _ in
                 showAddons = false
-
+                if screen == .sources { focusedRow = .retrySources }
             })
         }
         .fullScreenCover(item: $refreshAccount) { refresh in
