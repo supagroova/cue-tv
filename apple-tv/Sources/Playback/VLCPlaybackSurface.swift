@@ -12,6 +12,7 @@ struct VLCPlaybackSnapshot {
     var durationMilliseconds: Int = 0
     var reposition: PlaybackReposition? = nil
     var bufferingProgress: Float? = nil
+    var displayedPictures: UInt64? = nil
 }
 
 @MainActor final class VLCPlaybackController {
@@ -64,13 +65,17 @@ struct VLCPlaybackSurface: UIViewRepresentable {
                     coordinator.applyControls()
                     let audio = coordinator.player.audioTracks
                     let subtitles = coordinator.player.textTracks
+                    let state = coordinator.player.state
+                    let displayedPictures = state == .playing
+                        ? coordinator.player.media?.statistics.displayedPictures : nil
                     report(VLCPlaybackSnapshot(milliseconds: Int(coordinator.player.time.intValue),
                            audioTracks: audio.count, subtitleTracks: subtitles.count,
                            selectedAudio: (audio.firstIndex(where: { $0.isSelected }) ?? -1) + 1,
                            selectedSubtitle: (subtitles.firstIndex(where: { $0.isSelected }) ?? -1) + 1,
-                           state: coordinator.player.state, failedSubtitleSelection: coordinator.subtitleLoadFailed ? coordinator.appliedSubtitleID : nil,
+                           state: state, failedSubtitleSelection: coordinator.subtitleLoadFailed ? coordinator.appliedSubtitleID : nil,
                            durationMilliseconds: max(0, Int(coordinator.player.media?.length.intValue ?? 0)),
-                           reposition: coordinator.reposition, bufferingProgress: coordinator.bufferingProgress))
+                           reposition: coordinator.reposition, bufferingProgress: coordinator.bufferingProgress,
+                           displayedPictures: displayedPictures))
                     try? await Task.sleep(for: .milliseconds(100))
                 }
             }

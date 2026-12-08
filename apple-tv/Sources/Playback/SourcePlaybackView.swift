@@ -26,6 +26,9 @@ struct SourcePlaybackView: View {
     @State private var milliseconds = 0
     @State private var durationMilliseconds = 0
     @State private var bufferingProgress: Float?
+    @State private var lastDecoderAdvance: ContinuousClock.Instant?
+    @State private var lastDisplayedPictures: UInt64?
+    @State private var waitingForVideo = true
     @State private var seekRequest: UUID?
     @State private var seekTarget = 0
     @State private var hasPlayed = false
@@ -106,6 +109,54 @@ struct SourcePlaybackView: View {
         .onDisappear { closing = true; controller.stop(); Task { await model.stop(); await subtitles.stop(); _ = await accounting?.close() } }
     }
 
+    private var isPreparingVideo: Bool {
+        guard accountingError == nil else { return false }
+        switch model.coordinator.state {
+        case .failed, .choosingFile, .stopping: return false
+        default: return !closing
+        }
+    }
+
+    private func bufferingStatus(_ message: String) -> some View {
+        Text(message)
+            .font(.headline)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 34)
+            .padding(.vertical, 16)
+            .background(.black, in: Capsule())
+            .accessibilityIdentifier("source-buffering")
+    }
+
+    private func updateBuffering(for snapshot: VLCPlaybackSnapshot) {
+        if snapshot.durationMilliseconds > 0, snapshot.milliseconds >= snapshot.durationMilliseconds,
+           model.coordinator.state != .seeking {
+            waitingForVideo = false
+            return
+        }
+        let now = ContinuousClock.now
+        // VLC's clock can keep running briefly even when it stops drawing video.
+        let advanced: Bool
+        if let pictures = snapshot.displayedPictures, pictures > 0 {
+            advanced = pictures != lastDisplayedPictures
+            lastDisplayedPictures = pictures
+        } else {
+            advanced = lastDisplayedPictures == nil && snapshot.state == .playing
+                && snapshot.milliseconds >= 0 && snapshot.milliseconds != milliseconds
+                && (snapshot.milliseconds > 0 || lastDecoderAdvance != nil)
+        }
+        if advanced {
+            lastDecoderAdvance = now
+            waitingForVideo = false
+        } else if let lastDecoderAdvance {
+            if paused || snapshot.state == .paused {
+                self.lastDecoderAdvance = now
+                waitingForVideo = false
+            } else {
+                waitingForVideo = lastDecoderAdvance.duration(to: now) >= .milliseconds(1500)
+            }
+        }
+    }
+
     private var statusPanel: some View {
         VStack(spacing: 24) {
             if let accountingError {
@@ -137,7 +188,7 @@ struct SourcePlaybackView: View {
                         }
                     }
                 }.focusSection()
-            } else { ProgressView("Preparing video…") }
+            } else if isPreparingVideo { bufferingStatus("Preparing video…") }
             HStack {
                 Spacer()
                 Button("Close") { stopAndClose() }.focused($closeFocused)
@@ -146,7 +197,10 @@ struct SourcePlaybackView: View {
         }
         .padding(40)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.black)
+        .background {
+            if isPreparingVideo { PlaybackTestPattern().ignoresSafeArea() }
+            else { Color.black }
+        }
     }
     private func player(_ url: URL) -> some View {
         ZStack(alignment: .bottom) {
@@ -163,6 +217,7 @@ struct SourcePlaybackView: View {
                 }
                 if let rejected = snapshot.failedSubtitleSelection { subtitles.decoderFailed(selectionID: rejected) }
                 bufferingProgress = snapshot.bufferingProgress
+                updateBuffering(for: snapshot)
                 milliseconds = snapshot.milliseconds
                 durationMilliseconds = snapshot.durationMilliseconds
                 audioCount = snapshot.audioTracks; subtitleCount = snapshot.subtitleTracks
@@ -176,6 +231,14 @@ struct SourcePlaybackView: View {
                     model.coordinator.reportProgress(milliseconds: snapshot.milliseconds, generation: token)
                 }
             }.id(url).frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            if waitingForVideo {
+                ZStack {
+                    PlaybackTestPattern()
+                    bufferingStatus(lastDecoderAdvance == nil ? "Preparing video…" : "Buffering video…")
+                }
+                .allowsHitTesting(false)
+            }
 
             if overlay == .hidden {
                 Button(action: showTransport) {
@@ -372,6 +435,9 @@ struct SourcePlaybackView: View {
     private func beginPlayback(from position: Int) async {
         guard !closing else { return }
         hideControls()
+        lastDecoderAdvance = nil
+        lastDisplayedPictures = nil
+        waitingForVideo = true
         seekTarget = position
         seekRequest = position > 0 ? UUID() : nil
         await model.start(request, episode: episode)

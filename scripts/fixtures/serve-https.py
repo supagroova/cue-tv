@@ -4,20 +4,35 @@ import argparse
 import http.server
 import re
 import ssl
+import threading
+import time
 from pathlib import Path
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--cert", required=True)
 parser.add_argument("--key", required=True)
 parser.add_argument("--port", type=int, required=True)
+parser.add_argument("--stall-media", type=Path)
 args = parser.parse_args()
-media = Path(__file__).resolve().parents[2] / "apple-tv/Resources/PlaybackLab/episode01.mp4"
+default_media = Path(__file__).resolve().parents[2] / "apple-tv/Resources/PlaybackLab/episode01.mp4"
 
 class Fixture(http.server.BaseHTTPRequestHandler):
+    stall_lock = threading.Lock()
+    stall_started = None
+
+    def hold_tail(self):
+        with Fixture.stall_lock:
+            if Fixture.stall_started is None:
+                Fixture.stall_started = time.monotonic()
+            release_at = Fixture.stall_started + 16
+        time.sleep(max(0, release_at - time.monotonic()))
+
     def do_GET(self):
-        if self.path != "/episode01.mp4":
+        stalling = self.path == "/episode01.mp4?stall"
+        if not stalling and self.path != "/episode01.mp4":
             self.send_error(404)
             return
+        media = args.stall_media if stalling and args.stall_media else default_media
         size = media.stat().st_size
         start, end = 0, size - 1
         requested = self.headers.get("Range")
@@ -43,7 +58,15 @@ class Fixture(http.server.BaseHTTPRequestHandler):
                 source.seek(start)
                 remaining = end - start + 1
                 while remaining:
-                    chunk = source.read(min(65536, remaining))
+                    position = source.tell()
+                    chunk_size = min(65536, remaining)
+                    if stalling:
+                        boundary = min(150_000, size // 3)
+                        if position >= boundary:
+                            self.hold_tail()
+                        else:
+                            chunk_size = min(chunk_size, boundary - position)
+                    chunk = source.read(chunk_size)
                     if not chunk:
                         break
                     self.wfile.write(chunk)

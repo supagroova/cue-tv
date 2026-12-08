@@ -28,7 +28,15 @@ extendedKeyUsage=serverAuth
 EXTENSIONS
 openssl x509 -req -in "$tls_dir/server.csr" -CA "$tls_dir/ca.pem" -CAkey "$tls_dir/ca.key" -CAcreateserial -out "$tls_dir/server.pem" -days 2 -extfile "$tls_dir/extensions.cnf" 2>>"$tls_dir/openssl.log"
 openssl req -x509 -newkey rsa:2048 -nodes -keyout "$tls_dir/untrusted.key" -out "$tls_dir/untrusted.pem" -days 2 -subj '/CN=127.0.0.1' -addext 'subjectAltName=IP:127.0.0.1' 2>>"$tls_dir/openssl.log"
-python3 scripts/fixtures/serve-https.py --cert "$tls_dir/server.pem" --key "$tls_dir/server.key" --port 42425 &
+stall_media=()
+case "${1:-HTTPSPlaybackTests}" in
+  HTTPSPlaybackTests|HTTPSPlaybackTests/testBufferingPatternReturnsDuringNetworkStallAndClears)
+    ffmpeg -hide_banner -loglevel error -stream_loop 2 -i apple-tv/Resources/PlaybackLab/episode01.mp4 \
+      -c copy -movflags +faststart "$tls_dir/stall.mp4"
+    stall_media=(--stall-media "$tls_dir/stall.mp4")
+    ;;
+esac
+python3 scripts/fixtures/serve-https.py --cert "$tls_dir/server.pem" --key "$tls_dir/server.key" --port 42425 "${stall_media[@]}" &
 tls_good_pid=$!
 python3 scripts/fixtures/serve-https.py --cert "$tls_dir/untrusted.pem" --key "$tls_dir/untrusted.key" --port 42426 &
 tls_bad_pid=$!
