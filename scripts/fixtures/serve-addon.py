@@ -81,7 +81,7 @@ class Handler(BaseHTTPRequestHandler):
             body = {"meta": {"id": identity, "type": "series", "name": f"Owned series {identity[-1]}",
                 "description": "Synthetic project media", "videos": [
                     {"id": f"{identity}:{season}:{episode}", "title": f"Episode {episode}", "season": season, "episode": episode,
-                     "released": "2024-01-01T00:00:00.000Z"} for season in (1, 2) for episode in (1, 2)]}}
+                     "released": "2024-01-01T00:00:00.000Z", "overview": f"An owned playback sample for season {season}, episode {episode}."} for season in (1, 2) for episode in (1, 2)]}}
         elif path.startswith("/stream/series/cue-owned-") and path.endswith(".json"):
             body = {"streams": [{"name": "Owned peer fixture " + path.rsplit("/", 1)[1][:-5], "infoHash": INFO_HASH, "description": "Owned synthetic H.264/AAC",
                                   "fileIdx": 1 if path.endswith(":2.json") else 0, "sources": ["tracker:http://127.0.0.1:42427/announce"]}]}

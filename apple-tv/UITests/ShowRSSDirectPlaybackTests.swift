@@ -1,6 +1,32 @@
 import XCTest
 
 nonisolated final class ShowRSSDirectPlaybackTests: XCTestCase {
+    @MainActor func testAddShowOpensFeedSetupAndRestoresFocus() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let remote = XCUIRemote.shared
+        app.launchEnvironment["CUE_JOURNEY_FIXTURE"] = "1"
+        app.launchEnvironment["CUE_JOURNEY_SHOWRSS"] = "1"
+        app.launchEnvironment["CUE_JOURNEY_DIRECT_EPISODE"] = "1"
+        app.launch()
+        defer { app.terminate() }
+        let show = app.buttons["showrss-show-tt0000042"]
+        XCTAssertTrue(show.waitForExistence(timeout: 10))
+        for _ in 0..<8 where !show.hasFocus { remote.press(.down) }
+        XCTAssertTrue(show.hasFocus)
+        let addShow = app.buttons["home-showrss-feeds"]
+        remote.press(.right)
+        XCTAssertTrue(addShow.hasFocus, "Add a show should follow the last cover")
+        remote.press(.select)
+        XCTAssertTrue(app.secureTextFields["showrss-feed-url"].waitForExistence(timeout: 5))
+        remote.press(.menu)
+        let returnedToAdd = NSPredicate { _, _ in addShow.exists && addShow.hasFocus }
+        expectation(for: returnedToAdd, evaluatedWith: nil)
+        waitForExpectations(timeout: 5)
+        remote.press(.left)
+        XCTAssertTrue(show.hasFocus)
+    }
+
     @MainActor func testSingleSelectionPlaysMatchedFile() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -18,12 +44,19 @@ nonisolated final class ShowRSSDirectPlaybackTests: XCTestCase {
             app.terminate()
         }
 
-        let episode = app.buttons["showrss-episode-tt0000042:2:2"]
-        XCTAssertTrue(episode.waitForExistence(timeout: 10))
-        for _ in 0..<8 where !episode.hasFocus { remote.press(.down) }
-        XCTAssertTrue(episode.hasFocus)
-
+        let show = app.buttons["showrss-show-tt0000042"]
+        XCTAssertTrue(show.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["playback-lab-open"].exists)
+        for _ in 0..<8 where !show.hasFocus { remote.press(.down) }
+        XCTAssertTrue(show.hasFocus)
         remote.press(.select)
+
+        let episode = app.buttons["episode-tt0000042:2:2"]
+        XCTAssertTrue(episode.waitForExistence(timeout: 10))
+        for _ in 0..<16 where !episode.hasFocus { remote.press(.down) }
+        XCTAssertTrue(episode.hasFocus)
+        remote.press(.select)
+
         XCTAssertTrue(app.buttons["source-show-controls"].waitForExistence(timeout: 25))
         remote.press(.up)
         let clock = app.staticTexts["source-playback-time"]

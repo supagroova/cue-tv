@@ -1309,3 +1309,35 @@ The opt-in HTTPS simulator fixture held back part of a 36-second owned clip. On 
 The signed-in simulator showed a startup timeout for Lioness. Retry recovered playback near the beginning. The logs did not establish the timeout's underlying cause.
 
 Retry now retains the pending seek target, and the player waits for VLC to be seekable and confirm that position before recording progress. Two owned showRSS simulator journeys passed, including relaunch and restart. Eight playback accounting tests and 29 harness checks passed.
+
+## Cover-first tvOS browsing
+
+Cue TV shows a centered Stremio sign-in to signed-out users. Signed-in Home shows showRSS covers, saved library covers, and in-progress episodes. Catalog covers supply a starting point for an empty library. Sign-out sits at the end of Home. Playback Lab can still be opened by launching a debug build with `CUE_PLAYBACK_LAB=1`.
+
+Selecting an episode opens its matched showRSS release or the first supported Stremio source. Hold Select on an episode to choose another source. Artwork and summaries come from provider metadata. Cue TV shows a placeholder when artwork is missing. Existing showRSS subscriptions can pick up covers on refresh.
+
+The signed-in Apple TV 4K simulator displayed the Lioness cover from the saved showRSS feed. On a separate tvOS 26.5 simulator, the account sign-in and logout journey, the owned showRSS cover-to-playback and resume journey, and five showRSS unit tests passed. The 29 harness tests passed with `make check`. Physical Apple TV verification remains pending.
+
+## Home search and show setup
+
+Home puts search above the shows shelf and keeps the Add a show card at the end of that shelf. The card opens the existing showRSS feed manager. Catalog shortcuts live under Browse catalogs, grouped by media type. Shared names within a group include the add-on name where available. Search picks the first searchable catalog for TV shows or movies across the installed add-ons, independent of which catalog page was last open.
+
+Simulator checks passed for opening feed setup from the card and restoring focus, direct showRSS playback and resume, opening a movie from Browse catalogs, and retaining the search query and focus on return. The installed preview showed the padded Lioness and Add a show captions above the fold.
+
+## Source-first onboarding plan
+
+The [source-first onboarding plan](../standalone-tvos/SOURCE-FIRST-ONBOARDING-PLAN.md) is ready to implement on top of the local cover-first Home changes. Start with the catalog-only synthetic account and route it to source setup after sign-in. Keep the existing showRSS and add-on playback paths in later phases.
+
+`make check` passed with 29 harness tests. The plan changes documentation only. Its simulator acceptance cases and the physical Apple TV release checks remain pending.
+
+## tvOS experience plan
+
+The [tvOS experience plan](../standalone-tvos/TVOS-EXPERIENCE-IMPLEMENTATION-PLAN.md) compares the four Apple TV references with the current Cue TV views and a live simulator source-miss screen. Its four PRs cover navigation and focus, artwork-led Home, the title header, and season and episode shelves. Start after the source-first onboarding stack.
+
+`make check` passed with 29 harness tests. The change is documentation only. Simulator implementation checks and physical-device validation are pending.
+
+## Source-first and tvOS browsing implementation
+
+The local `codex/cover-first-home` build adds source setup for a catalog-only account, a matched episode filter, same-episode source retry, and feed badges in search. The browsing pass adds top navigation, artwork in Continue Watching, optional provider backdrops and a source-aware title action, and a horizontal episode shelf with watched actions in its context menu.
+
+The catalog-only sign-in and Browse anyway journey passed before the navigation changes. The later tvOS simulator suite passed Add a show and focus restoration, matched episode playback and resume, and search with query and focus restoration. The final simulator build passed and was installed in the existing Apple TV 4K simulator. The portable harness passed 29 checks. The focus-driven Home feature, broader search availability, independent phase PRs, and full simulator and physical-device regression checks are still pending.

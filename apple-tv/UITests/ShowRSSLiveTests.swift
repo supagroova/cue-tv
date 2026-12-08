@@ -1,6 +1,6 @@
 import XCTest
 
-/// Opt-in against public showRSS and Stremio services on a disposable guest simulator.
+/// Opt-in against public showRSS and Stremio services on a disposable simulator with a signed-in test account.
 nonisolated final class ShowRSSLiveTests: XCTestCase {
     @MainActor func testPublicFeedAddsAndOffersSources() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["CUE_SHOWRSS_LIVE"] == "1")
@@ -17,11 +17,18 @@ nonisolated final class ShowRSSLiveTests: XCTestCase {
         let manage = app.buttons["home-showrss-feeds"]
         func openFeeds() {
             XCTAssertTrue(manage.waitForExistence(timeout: 20))
-            for _ in 0..<8 where !manage.hasFocus { remote.press(.up) }
-            focus(manage, by: .down)
+            let show = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "showrss-show-")).firstMatch
+            if show.exists {
+                for _ in 0..<8 where !show.hasFocus && !manage.hasFocus { remote.press(.up) }
+                focus(manage, by: .right)
+            } else {
+                for _ in 0..<8 where !manage.hasFocus { remote.press(.up) }
+                focus(manage, by: .down)
+            }
             remote.press(.select)
         }
 
+        try XCTSkipUnless(manage.waitForExistence(timeout: 20), "Sign in to Stremio on a dedicated test simulator first.")
         openFeeds()
         let url = app.secureTextFields["showrss-feed-url"]
         XCTAssertTrue(url.waitForExistence(timeout: 5))
@@ -36,11 +43,13 @@ nonisolated final class ShowRSSLiveTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Lioness"].exists)
         focus(add, by: .down)
         remote.press(.select)
-        let episode = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "showrss-episode-")).firstMatch
-        XCTAssertTrue(episode.waitForExistence(timeout: 10))
-        let focused = NSPredicate { _, _ in episode.exists && episode.hasFocus }
-        expectation(for: focused, evaluatedWith: nil)
-        waitForExpectations(timeout: 10)
+        let show = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "showrss-show-")).firstMatch
+        XCTAssertTrue(show.waitForExistence(timeout: 10))
+        focus(show, by: .up)
+        remote.press(.select)
+        let episode = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "episode-")).firstMatch
+        XCTAssertTrue(episode.waitForExistence(timeout: 20))
+        focus(episode, by: .down)
         remote.press(.select, forDuration: 1)
         let choose = app.cells.containing(.other, identifier: "Choose Source").firstMatch
         XCTAssertTrue(choose.waitForExistence(timeout: 5))
@@ -48,12 +57,13 @@ nonisolated final class ShowRSSLiveTests: XCTestCase {
         let release = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Lioness ")).firstMatch
         XCTAssertTrue(release.waitForExistence(timeout: 25))
         remote.press(.menu)
+        remote.press(.menu)
         openFeeds()
         let remove = app.buttons["Remove feed"]
         XCTAssertTrue(remove.waitForExistence(timeout: 5))
         focus(remove, by: .down)
         remote.press(.select)
         remote.press(.menu)
-        XCTAssertFalse(episode.exists)
+        XCTAssertFalse(show.exists)
     }
 }

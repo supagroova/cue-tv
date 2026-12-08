@@ -10,6 +10,7 @@ use stremio_core::{
 const PAGE_SIZE: usize = 24;
 #[derive(Clone, Debug, Serialize)]
 pub struct Item {
+    pub poster: Option<String>,
     pub id: String,
     pub kind: String,
     pub name: String,
@@ -82,6 +83,10 @@ pub fn view(library: &LibraryBucket, offset: usize) -> View {
             .skip(offset)
             .take(PAGE_SIZE)
             .map(|item| Item {
+                poster: item
+                    .poster
+                    .as_ref()
+                    .and_then(|url| crate::details::artwork(url.as_str())),
                 id: item.id.clone(),
                 kind: item.r#type.clone(),
                 name: item

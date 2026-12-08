@@ -3,6 +3,8 @@ use serde::Serialize;
 use stremio_core::models::{common::Loadable, meta_details::MetaDetails};
 #[derive(Clone, Debug, Serialize)]
 pub struct Video {
+    pub thumbnail: Option<String>,
+    pub overview: Option<String>,
     pub id: String,
     pub title: String,
     pub season: Option<u32>,
@@ -17,6 +19,7 @@ pub struct View {
     pub kind: String,
     pub name: Option<String>,
     pub description: Option<String>,
+    pub background: Option<String>,
     pub videos: Vec<Video>,
     pub video_total: usize,
     pub video_offset: usize,
@@ -84,6 +87,11 @@ pub fn view_filtered(model: &MetaDetails, offset: usize, season: Option<u32>) ->
             .skip(offset)
             .take(24)
             .map(|video| Video {
+                thumbnail: video.thumbnail.as_deref().and_then(artwork),
+                overview: video
+                    .overview
+                    .as_ref()
+                    .map(|text| text.chars().take(1024).collect()),
                 watched: episode_watched
                     .as_ref()
                     .map(|watched| watched.get_video(&video.id)),
@@ -103,6 +111,9 @@ pub fn view_filtered(model: &MetaDetails, offset: usize, season: Option<u32>) ->
         id: selected.meta_path.id.clone(),
         kind: selected.meta_path.r#type.clone(),
         name: ready.map(|item| item.preview.name.chars().take(256).collect()),
+        background: ready
+            .and_then(|item| item.preview.background.as_ref())
+            .and_then(|url| artwork(url.as_str())),
         description: ready
             .and_then(|item| item.preview.description.as_ref())
             .map(|text| text.chars().take(4096).collect()),
@@ -126,4 +137,18 @@ pub fn selected_preview(
                 && item.id.len() <= 512
                 && item.r#type.len() <= 64
         })
+}
+
+pub(crate) fn artwork(raw: &str) -> Option<String> {
+    if raw.len() > 2048 || raw.chars().any(char::is_control) {
+        return None;
+    }
+    let url = reqwest::Url::parse(raw).ok()?;
+    (url.scheme() == "https"
+        && url.username().is_empty()
+        && url.password().is_none()
+        && url.host_str().is_some()
+        && url.query().is_none()
+        && url.fragment().is_none())
+    .then(|| url.into())
 }

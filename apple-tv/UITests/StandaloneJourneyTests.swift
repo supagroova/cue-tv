@@ -20,12 +20,14 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
     @MainActor func testSavedFilmReopensFromLibraryAndRemovalUpdatesList() throws { try movieJourney(library: true, browseLibrary: true) }
     @MainActor func testFilmWatchedStateCanBeChangedAndSurvivesReturningToDetails() throws { try movieJourney(library: false, watched: true) }
     @MainActor private func movieJourney(library: Bool, browseLibrary: Bool = false, watched: Bool = false) throws {
+        continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment["CUE_JOURNEY_FIXTURE"] = "1"
         app.launch()
-        let catalog = app.buttons["Owned films · movie"]
+        openCatalogBrowser(app)
+        let catalog = app.buttons["browse-catalog-Owned films-movie"]
         XCTAssertTrue(catalog.waitForExistence(timeout: 20))
-        for _ in 0..<20 where !catalog.hasFocus { XCUIRemote.shared.press(.down) }
+        for _ in 0..<20 where !catalog.hasFocus { XCUIRemote.shared.press(.right) }
         XCTAssertTrue(catalog.hasFocus)
         XCUIRemote.shared.press(.select)
         let title = app.buttons["Owned film"]
@@ -46,6 +48,7 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
                 XCUIRemote.shared.press(.menu)
                 XCTAssertTrue(catalog.waitForExistence(timeout: 5))
                 XCTAssertTrue(catalog.hasFocus)
+                XCUIRemote.shared.press(.menu)
                 let myLibrary = app.buttons["My library"]
                 XCTAssertTrue(myLibrary.waitForExistence(timeout: 5))
                 for _ in 0..<20 where !myLibrary.hasFocus { XCUIRemote.shared.press(.up) }
@@ -118,24 +121,44 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
         XCTAssertTrue(catalog.waitForExistence(timeout: 5))
         XCTAssertTrue(catalog.hasFocus)
     }
+    @MainActor private func openSearch(_ app: XCUIApplication) {
+        let search = app.buttons["Search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 20))
+        for _ in 0..<8 where !app.buttons["Home"].hasFocus && !search.hasFocus { XCUIRemote.shared.press(.up) }
+        for _ in 0..<4 where !search.hasFocus { XCUIRemote.shared.press(.right) }
+        XCTAssertTrue(search.hasFocus)
+        XCUIRemote.shared.press(.select)
+    }
+
+    @MainActor private func openCatalogBrowser(_ app: XCUIApplication) {
+        openSearch(app)
+        let browse = app.buttons["Browse catalogs"]
+        XCTAssertTrue(browse.waitForExistence(timeout: 20))
+        for _ in 0..<18 where !browse.hasFocus { XCUIRemote.shared.press(.down) }
+        XCTAssertTrue(browse.hasFocus)
+        XCUIRemote.shared.press(.select)
+    }
+
     @MainActor func testSearchOpensMatchingTitleAndPreservesQueryOnBack() throws { try searchJourney(empty: false) }
     @MainActor func testEmptySearchExplainsResultAndReturnsToQuery() throws { try searchJourney(empty: true) }
     @MainActor func testFailedSearchRetriesWithoutLosingQuery() throws { try searchJourney(empty: false, retry: true) }
     @MainActor private func searchJourney(empty: Bool, retry: Bool = false) throws {
+        continueAfterFailure = false
         let query = retry ? "retry" : (empty ? "missing" : "needle")
         let app = XCUIApplication()
         app.launchEnvironment["CUE_JOURNEY_FIXTURE"] = "1"
         app.launch()
-        let search = app.textFields["Search titles in a catalog"]
+        openSearch(app)
+        let search = app.textFields["home-search"]
         XCTAssertTrue(search.waitForExistence(timeout: 20))
         for _ in 0..<8 where !search.hasFocus { XCUIRemote.shared.press(.down) }
         XCTAssertTrue(search.hasFocus)
         XCUIRemote.shared.press(.select)
         search.typeText(query)
         XCUIRemote.shared.press(.menu)
-        let catalog = app.buttons["Owned series · series"]
+        let catalog = app.buttons["Search TV shows"]
         XCTAssertTrue(catalog.exists)
-        XCTAssertFalse(app.buttons["Owned films · movie"].isEnabled, "A catalog without search must not accept a query")
+        XCTAssertFalse(app.buttons["browse-catalog-Owned films-movie"].exists, "Catalog shortcuts belong in Browse catalogs")
         for _ in 0..<8 where !catalog.hasFocus { XCUIRemote.shared.press(.down) }
         XCTAssertTrue(catalog.hasFocus)
         XCUIRemote.shared.press(.select)
@@ -143,13 +166,13 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
             let retryButton = app.buttons["Retry titles"]
             XCTAssertTrue(retryButton.waitForExistence(timeout: 5))
             XCTAssertTrue(app.staticTexts["Titles could not be loaded. Try again."].exists)
-            XCTAssertFalse(app.staticTexts["No titles found. Go back to change your search or choose another catalog."].exists)
+            XCTAssertFalse(app.staticTexts["No titles found. Try a different search."].exists)
             for _ in 0..<8 where !retryButton.hasFocus { XCUIRemote.shared.press(.down) }
             XCTAssertTrue(retryButton.hasFocus)
             XCUIRemote.shared.press(.select)
         }
         if empty {
-            XCTAssertTrue(app.staticTexts["No titles found. Go back to change your search or choose another catalog."].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.staticTexts["No titles found. Try a different search."].waitForExistence(timeout: 5))
             XCTAssertFalse(app.buttons["Owned series 1"].exists)
             XCUIRemote.shared.press(.menu)
             XCTAssertTrue(catalog.waitForExistence(timeout: 5))
@@ -163,7 +186,7 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
         for _ in 0..<8 where !result.hasFocus { XCUIRemote.shared.press(.down) }
         XCTAssertTrue(result.hasFocus)
         XCUIRemote.shared.press(.select)
-        XCTAssertTrue(app.buttons["S2 · E2 · Episode 2"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["episode-cue-owned-2:2:2"].waitForExistence(timeout: 5))
         XCUIRemote.shared.press(.menu)
         XCTAssertTrue(result.waitForExistence(timeout: 5))
         XCTAssertTrue(result.hasFocus)
@@ -218,15 +241,18 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
             }
         }
         app.launch()
-        let catalog = app.buttons["Owned series · series"]
+        openCatalogBrowser(app)
+        let catalog = app.buttons["browse-catalog-Owned series-series"]
         XCTAssertTrue(catalog.waitForExistence(timeout: 20))
-        for _ in 0..<20 where !catalog.hasFocus { XCUIRemote.shared.press(.down) }
+        if !catalog.hasFocus { XCUIRemote.shared.press(.down) }
+        for _ in 0..<20 where !catalog.hasFocus { XCUIRemote.shared.press(.right) }
         XCTAssertTrue(catalog.hasFocus)
         if captureTour { captureScreen(app, named: "Tour 1 - Home and catalogs") }
         XCUIRemote.shared.press(.select)
         let title = app.buttons["Owned series 2"]
         XCTAssertTrue(title.waitForExistence(timeout: 5))
-        for _ in 0..<8 where !title.hasFocus { XCUIRemote.shared.press(.down) }
+        XCUIRemote.shared.press(.down)
+        for _ in 0..<3 where !title.hasFocus { XCUIRemote.shared.press(.right) }
         XCTAssertTrue(title.hasFocus)
         if captureTour { captureScreen(app, named: "Tour 2 - Catalog titles") }
         XCUIRemote.shared.press(.select)
@@ -234,18 +260,18 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
             let first = app.buttons["Season 1"]
             let second = app.buttons["Season 2"]
             XCTAssertTrue(second.waitForExistence(timeout: 5))
-            let firstEpisode = app.buttons["S1 · E1 · Episode 1"]
+            let firstEpisode = app.buttons["episode-cue-owned-2:1:1"]
             for _ in 0..<8 where !firstEpisode.hasFocus { XCUIRemote.shared.press(.down) }
             XCTAssertTrue(firstEpisode.hasFocus)
             XCUIRemote.shared.press(.up)
             if first.hasFocus { XCUIRemote.shared.press(.right) }
             XCTAssertTrue(second.hasFocus, "Season selection must be reachable with the remote")
             XCUIRemote.shared.press(.select)
-            expectation(for: NSPredicate { _, _ in !app.buttons["S1 · E1 · Episode 1"].exists }, evaluatedWith: nil)
+            expectation(for: NSPredicate { _, _ in !app.buttons["episode-cue-owned-2:1:1"].exists }, evaluatedWith: nil)
             waitForExpectations(timeout: 5)
-            XCTAssertTrue(app.buttons["S2 · E1 · Episode 1"].exists)
+            XCTAssertTrue(app.buttons["episode-cue-owned-2:2:1"].exists)
         }
-        let episode = app.buttons["S2 · E2 · Episode 2"]
+        let episode = app.buttons["episode-cue-owned-2:2:2"]
         XCTAssertTrue(episode.waitForExistence(timeout: 5))
         for _ in 0..<12 where !episode.hasFocus { XCUIRemote.shared.press(.down) }
         XCTAssertTrue(episode.hasFocus)
@@ -261,6 +287,8 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
             XCUIRemote.shared.press(.left)
             XCTAssertTrue(episode.hasFocus)
         }
+        XCUIRemote.shared.press(.select, forDuration: 1)
+        XCTAssertTrue(app.cells.containing(.other, identifier: "Choose Source").firstMatch.waitForExistence(timeout: 5))
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.buttons["Owned peer fixture cue-owned-2:2:2"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Cue journey fixture"].exists, "Sources identify their supplying add-on")
@@ -458,7 +486,7 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
             XCUIRemote.shared.press(.left)
             XCTAssertTrue(episode.hasFocus)
         }
-        if filterSeason { XCTAssertFalse(app.buttons["S1 · E1 · Episode 1"].exists, "Back preserves the season filter") }
+        if filterSeason { XCTAssertFalse(app.buttons["episode-cue-owned-2:1:1"].exists, "Back preserves the season filter") }
         XCUIRemote.shared.press(.menu)
         XCTAssertTrue(title.waitForExistence(timeout: 5))
         XCTAssertTrue(title.hasFocus, "Back must restore the selected title")
