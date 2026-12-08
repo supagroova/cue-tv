@@ -1459,3 +1459,7 @@ Before the fix, two of three repeated simulator runs failed to open the title's 
 Episode cards expose the full season and episode numbers, title, supplied summary, source status and watched state as a single button label. The matched and unmatched episode journeys verified their different source states, and the watched journey verified that changing one episode did not affect its neighbor. Focus returned to the selected episode after closing sources.
 
 The 1080p simulator repeated the matched and unmatched journey with VoiceOver and Reduce Motion enabled. A temporary debug precondition confirmed UIAccessibility.isVoiceOverRunning before the test and was removed afterward. The test inspected the accessibility labels and remote navigation. It did not record spoken audio. The result is Test-SittingRoomTV-2026.12.08_22-08-48-+0100.xcresult. Physical Apple TV verification remains pending.
+
+### Repeated season changes
+
+The simulator cycled twice between an unmatched Season 1 and a matched Season 2 with the source filter enabled. Season 2 showed the exact matched episode. Returning to Season 1 restored focus to the filter and cleared the matched card. Turning off the filter revealed the unchecked episode. The isolated fixture reported zero stream and tracker requests. Xcode result: Test-SittingRoomTV-2026.12.08_22-18-01-+0100.xcresult.

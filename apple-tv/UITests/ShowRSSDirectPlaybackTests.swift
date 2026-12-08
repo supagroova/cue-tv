@@ -223,6 +223,7 @@ nonisolated final class ShowRSSDirectPlaybackTests: XCTestCase {
         let app = XCUIApplication()
         let remote = XCUIRemote.shared
         app.launchEnvironment["CUE_JOURNEY_FIXTURE"] = "1"
+        app.launchEnvironment["CUE_JOURNEY_FIXTURE_PORT"] = "42537"
         app.launchEnvironment["CUE_JOURNEY_SHOWRSS"] = "1"
         app.launchEnvironment["CUE_JOURNEY_DIRECT_EPISODE"] = "1"
         app.launch()
@@ -255,6 +256,24 @@ nonisolated final class ShowRSSDirectPlaybackTests: XCTestCase {
         XCTAssertTrue(empty.waitForExistence(timeout: 10))
         XCTAssertEqual(filter.label, "All episodes")
         XCTAssertTrue(filter.hasFocus)
+        let allSeasons = app.buttons["All seasons"]
+        for _ in 0..<2 {
+            for _ in 0..<8 where !second.hasFocus && !allSeasons.hasFocus { remote.press(.up) }
+            if allSeasons.hasFocus { remote.press(.right) }
+            XCTAssertTrue(second.hasFocus, app.debugDescription)
+            remote.press(.select)
+            XCTAssertTrue(matched.waitForExistence(timeout: 5), app.debugDescription)
+            XCTAssertFalse(empty.exists)
+            XCTAssertEqual(filter.label, "All episodes")
+
+            for _ in 0..<8 where !first.hasFocus && !allSeasons.hasFocus { remote.press(.up) }
+            if allSeasons.hasFocus { remote.press(.right) }
+            XCTAssertTrue(first.hasFocus, app.debugDescription)
+            remote.press(.select)
+            XCTAssertTrue(empty.waitForExistence(timeout: 5), app.debugDescription)
+            XCTAssertFalse(matched.exists)
+            XCTAssertTrue(filter.hasFocus)
+        }
         let unmatched = app.buttons["episode-tt0000042:1:1"]
         XCTAssertFalse(unmatched.exists)
         remote.press(.select)
