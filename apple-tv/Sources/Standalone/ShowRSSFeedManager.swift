@@ -2,8 +2,12 @@ import SwiftUI
 
 struct ShowRSSFeedManager: View {
     let store: ShowRSSSubscriptions
+    var onAdded: () -> Void = {}
     @State private var address = ""
-    @State private var candidate: ShowRSSSubscriptions.Feed?
+    @State private var preview: ShowRSSSubscriptions.Feed?
+    @State private var previewing = false
+    @State private var retry = UUID()
+    @FocusState private var addFocused: Bool
     @State private var operation: Task<Void, Never>?
     @State private var showingUnresolved: UUID?
     @State private var message: String?
@@ -15,20 +19,18 @@ struct ShowRSSFeedManager: View {
             else {
                 SecureField("Public or personal showRSS feed URL", text: $address).autocorrectionDisabled()
                     .accessibilityIdentifier("showrss-feed-url")
-                Button("Preview feed") { preview() }.disabled(address.isEmpty || operation != nil)
-                if let candidate {
-                    Text("\(candidate.releases.count) releases · \(candidate.series.count) matched shows")
-                    ForEach(Array(candidate.series.keys.sorted().prefix(12)), id: \.self) { id in
-                        if let series = candidate.series[id] { Text(series.name) }
-                    }
-                    Button("Add feed") {
-                        do {
-                            try store.add(candidate)
-                            self.candidate = nil
-                            address = ""
-                            message = "Feed added."
-                        } catch { message = "Could not save this feed. Check for duplicates or remove an old feed." }
-                    }
+                    .onSubmit { retry = UUID() }
+                if let preview, preview.url == feedURL {
+                    Text("\(preview.releases.count) releases · \(preview.series.count) matched shows")
+                    ForEach(preview.series.values.map(\.name).sorted().prefix(4), id: \.self) { Text($0) }
+                    Button("Add feed") { addFeed(preview) }
+                        .accessibilityIdentifier("showrss-add-feed")
+                        .focused($addFocused)
+                        .disabled(store.busy)
+                } else if previewing {
+                    ProgressView("Checking feed…")
+                } else if feedURL != nil, message != nil {
+                    Button("Retry feed") { retry = UUID() }
                 }
                 if !store.feeds.isEmpty {
                     Button("Refresh feeds") { run { await store.refresh() } }.disabled(store.busy || operation != nil)
@@ -57,26 +59,51 @@ struct ShowRSSFeedManager: View {
                 }
             }
         }
-        .onChange(of: address) { candidate = nil; operation?.cancel(); message = nil }
+        .task(id: PreviewKey(address: address, retry: retry)) { await checkFeed() }
         .onDisappear { operation?.cancel() }
     }
 
-    private func preview() {
-        guard let url = URL(string: address.trimmingCharacters(in: .whitespacesAndNewlines)) else {
-            message = "Enter a showRSS feed URL."
+    private struct PreviewKey: Hashable { let address: String; let retry: UUID }
+
+    private var feedURL: URL? {
+        guard let url = URL(string: address.trimmingCharacters(in: .whitespacesAndNewlines)),
+              ShowRSSFeed.accepts(url) else { return nil }
+        return url
+    }
+
+    private func checkFeed() async {
+        preview = nil
+        previewing = false
+        guard !address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        message = nil
+        guard let url = feedURL else {
+            message = "Enter a public or personal showRSS feed URL."
             return
         }
-        message = nil
-        candidate = nil
-        run {
-            do {
-                let result = try await store.preview(url)
-                try Task.checkCancellation()
-                candidate = result
-            } catch {
-                if !Task.isCancelled { message = "Could not load this feed. Check the URL and retry." }
+        previewing = true
+        do {
+            try await Task.sleep(for: .milliseconds(500))
+            let result = try await store.preview(url)
+            try Task.checkCancellation()
+            preview = result
+            previewing = false
+            await Task.yield()
+            if !Task.isCancelled { addFocused = true }
+        } catch {
+            if !Task.isCancelled {
+                message = "Could not load this feed. Check the URL and retry."
+                previewing = false
             }
         }
+    }
+
+    private func addFeed(_ feed: ShowRSSSubscriptions.Feed) {
+        do {
+            try store.add(feed)
+            address = ""
+            if store.recent.isEmpty { message = "Feed added. There are no matched episodes yet." }
+            else { onAdded() }
+        } catch { message = "Could not save this feed. Check for duplicates or remove an old feed." }
     }
 
     private func run(_ work: @escaping @MainActor () async -> Void) {
