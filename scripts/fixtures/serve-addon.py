@@ -96,7 +96,11 @@ class Handler(BaseHTTPRequestHandler):
                 films.append({"name": "Owned alternate film source", "infoHash": INFO_HASH, "fileIdx": 1, "sources": [tracker]})
             body = {"streams": films}
         elif path == "/meta/series/tt0000043.json":
-            body = {"meta": {"id": "tt0000043", "type": "series", "name": "Owned paged series", "videos": [
+            body = {"meta": {"id": "tt0000043", "type": "series", "name": "Owned paged series",
+                "description": ("An owned series used to exercise scrolling and episode paging on the television. "
+                                "The fixture describes an ordinary journey across several chapters, with room for a title, "
+                                "episode artwork and notes. The final chapter is tracked separately in the saved feed."),
+                "videos": [
                     {"id": f"tt0000043:1:{episode}", "title": f"Episode {episode}", "season": 1, "episode": episode,
                      "released": "2024-01-01T00:00:00.000Z"} for episode in range(1, 28)]}}
         elif path == "/meta/series/tt0000042.json" or (path.startswith("/meta/series/cue-owned-") and path.endswith(".json")):

@@ -214,6 +214,20 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
         XCTAssertTrue(show.hasFocus)
         remote.press(.select)
 
+        let summary = app.buttons["title-summary-toggle"]
+        XCTAssertTrue(summary.waitForExistence(timeout: 10))
+        XCTAssertEqual(summary.label, "Read full summary")
+        for _ in 0..<8 where !summary.hasFocus { remote.press(.down) }
+        for _ in 0..<8 where !summary.hasFocus { remote.press(.up) }
+        XCTAssertTrue(summary.hasFocus, app.debugDescription)
+        remote.press(.select)
+        let expanded = NSPredicate(format: "label == %@", "Show less")
+        expectation(for: expanded, evaluatedWith: summary)
+        waitForExpectations(timeout: 5)
+        XCTAssertTrue(summary.hasFocus)
+        captureScreen(app, named: "Title details with expanded summary")
+        remote.press(.select)
+
         let empty = app.staticTexts["No matched episodes on this page. Try another page or show all episodes."]
         XCTAssertTrue(empty.waitForExistence(timeout: 10))
         let filter = app.buttons["episode-source-filter"]
