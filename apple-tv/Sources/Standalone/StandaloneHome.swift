@@ -23,7 +23,8 @@ struct StandaloneHome: View {
     @State private var screen = Screen.catalogs
     @State private var showAddons = false
     @State private var initialAddonTab = AddonManagerView.Tab.installed
-    @State private var skippedSourceSetup = false
+    @State private var skippedSourceSetupSession: UInt64?
+    @State private var sourceSetupReturn: Row = .setupFeed
     @State private var featuredShowID: String?
     @State private var episodeFilter: (title: String, all: Bool)?
 
@@ -33,8 +34,9 @@ struct StandaloneHome: View {
     }
 
     private var needsSourceSetup: Bool {
-        guard !previewBrowsing, !skippedSourceSetup,
-              let state = model.snapshot?.model, state.authenticated, state.pendingEffects == 0,
+        guard !previewBrowsing, let snapshot = model.snapshot, snapshot.session != skippedSourceSetupSession,
+              let state = snapshot.model, state.authenticated, state.pendingEffects == 0,
+              state.sync?.state != .reauthenticationRequired,
               let addons = state.installedAddons, addons.count == state.addonCount
         else { return false }
         return !addons.contains(where: \.streams) && showRSS.shows.isEmpty
@@ -43,11 +45,20 @@ struct StandaloneHome: View {
     private var sourceSetup: some View {
         VStack(spacing: 28) {
             Text("Add a source").font(.largeTitle.bold())
-            Button("Add a showRSS feed") { openFeeds() }
-            Button("Set up a Stremio stream add-on") { openAddons(at: .community) }
-            Button("Browse anyway") { skippedSourceSetup = true }
+            Button("Add a showRSS feed") {
+                sourceSetupReturn = .setupFeed
+                openFeeds()
+            }
+            .focused($focusedRow, equals: .setupFeed)
+            Button("Set up a Stremio stream add-on") {
+                sourceSetupReturn = .setupAddon
+                openAddons(at: .community)
+            }
+            .focused($focusedRow, equals: .setupAddon)
+            Button("Browse anyway") { skippedSourceSetupSession = model.snapshot?.session }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .defaultFocus($focusedRow, sourceSetupReturn)
     }
     @State private var feedsOrigin = Screen.catalogs
     @State private var search = ""
@@ -166,7 +177,7 @@ struct StandaloneHome: View {
     @State private var episodeTask: Task<Void, Never>?
     enum Screen: Hashable { case catalogs, search, settings, discover, titles, library, details, sources, feeds }
     enum Row: Hashable {
-        case retrySources, search, searchKind(String), discover, show(String), recent(String), continuing(String), manageFeeds, feedSource(String, String), help, libraryHome, catalog(Int), title(String, String), video(String), movie(String), source(String, Int)
+        case setupFeed, setupAddon, settingsSources, retrySources, search, searchKind(String), discover, show(String), recent(String), continuing(String), manageFeeds, feedSource(String, String), help, libraryHome, catalog(Int), title(String, String), video(String), movie(String), source(String, Int)
     }
     @FocusState private var focusedRow: Row?
     @State private var rememberedRows: [Screen: Row] = [:]
@@ -666,7 +677,10 @@ struct StandaloneHome: View {
                             }
                             .focused($focusedRow, equals: .discover)
                         case .settings:
-                            Button("Add-ons & sources") { openAddons() }.accessibilityIdentifier("manage-addons")
+                            Button("Add-ons & sources") { openAddons() }
+                                .accessibilityIdentifier("manage-addons")
+                                .focused($focusedRow, equals: .settingsSources)
+                                .prefersDefaultFocus(true, in: contentFocus)
                             Button("Help") { showHelp = true }
                                 .accessibilityIdentifier("standalone-help")
                                 .focused($focusedRow, equals: .help)
@@ -972,7 +986,11 @@ struct StandaloneHome: View {
         .task(id: screen) {
             if screen != .catalogs { episodeTask?.cancel() }
             await Task.yield()
-            focusedRow = rememberedRows[screen]
+            switch screen {
+            case .catalogs where needsSourceSetup: focusedRow = sourceSetupReturn
+            case .settings: focusedRow = .settingsSources
+            default: focusedRow = rememberedRows[screen]
+            }
         }
         .confirmationDialog("Reset account selection?", isPresented: $confirmSelectionReset, titleVisibility: .visible) {
             Button("Reset selection", role: .destructive) {
@@ -1017,7 +1035,10 @@ struct StandaloneHome: View {
                                       releases: matchingReleases(state, videoID: sources.videoId), episodeLabel: episodeLabel)
         }
         .onChange(of: model.canSignOut) { _, signedIn in
-            if !signedIn { skippedSourceSetup = false }
+            if !signedIn {
+                skippedSourceSetupSession = nil
+                sourceSetupReturn = .setupFeed
+            }
         }
         .task(id: focusedRow) {
             guard screen == .catalogs else { return }
@@ -1041,7 +1062,9 @@ struct StandaloneHome: View {
                 retryingSources?.cancel()
             }
         }
-        .fullScreenCover(isPresented: $showAddons) {
+        .fullScreenCover(isPresented: $showAddons, onDismiss: {
+            if screen == .catalogs && needsSourceSetup { focusedRow = sourceSetupReturn }
+        }) {
             AddonManagerView(home: model, showRSS: showRSS, initialTab: initialAddonTab, onClose: { _ in
                 showAddons = false
                 if screen == .sources { focusedRow = .retrySources }
