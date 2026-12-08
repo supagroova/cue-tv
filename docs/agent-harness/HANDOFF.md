@@ -1385,3 +1385,7 @@ Automatic playback requires exactly one supported add-on source across the known
 ### Full title summaries
 
 Longer title descriptions can expand and collapse in place. The owned simulator verified focus through expansion and then continued to the second episode page. The captured Title details with expanded summary attachment shows the full text at the simulator's 4K capture size with missing-art fallback. Xcode result: Test-SittingRoomTV-2026.12.08_20-32-29-+0100.xcresult. GitHub CI and physical Apple TV verification remain pending.
+
+### Return from source setup to an unmatched episode
+
+The isolated showRSS test opened feed setup and the installed add-on manager from the Season 1, Episode 1 miss. Each returned to that episode, and two explicit retries retained the episode identity without opening the player. Xcode result: Test-SittingRoomTV-2026.12.08_20-34-34-+0100.xcresult. The test exercises dismissal of both setup routes. It does not install a matching source during recovery. GitHub CI and physical Apple TV verification remain pending.
