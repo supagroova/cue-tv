@@ -1411,3 +1411,9 @@ The owned fixture installed two distinct providers for the same film. One return
 The library focuses a saved title when opened and returns focus to My library when closed. The episode journey uses hold Select to mark and unmark Season 2, Episode 2, checks that the adjacent episode stays unwatched, and verifies focus after closing the source picker. The film journey changes watched state, reopens the details, starts the owned torrent, and uses Back to hide transport controls and then return focus to Play.
 
 Verification used the isolated tvOS simulator, the local Stremio journey fixture and the owned loopback torrent peer. GitHub CI and physical Apple TV verification remain pending.
+
+### Back during a source lookup
+
+The title screen owns its initial source lookup task. It cancels the task on Back, screen exit, account session replacement and scene deactivation. A cancelled task cannot open the source picker. Once Core has admitted a lookup, a provider request already in flight can still finish.
+
+On the isolated tvOS simulator, a single-source film fixture delayed its reply for four seconds. Back restored focus to the film action, the late reply never opened playback, and the fixture recorded one stream request and zero tracker announces. The episode source picker also returned focus to the original episode and title. Both targeted journeys passed through the task verifier, and `make check` passed all 29 harness tests. GitHub CI and physical Apple TV verification remain pending.

@@ -7,9 +7,11 @@ peer_pid=""
 search_pid=""
 multiple_pid=""
 recovery_pid=""
+delayed_pid=""
 journey_test="${2:-StandaloneJourneyTests}"
 journey_dir=$(mktemp -d "$PWD/.agent-work/journey.XXXXXX")
 cleanup() {
+  [[ -z "$delayed_pid" ]] || kill "$delayed_pid" 2>/dev/null || true
   [[ -z "$recovery_pid" ]] || kill "$recovery_pid" 2>/dev/null || true
   [[ -z "$multiple_pid" ]] || kill "$multiple_pid" 2>/dev/null || true
   [[ -z "$search_pid" ]] || kill "$search_pid" 2>/dev/null || true
@@ -64,6 +66,13 @@ case "$journey_test" in
     wait_for_addon 42531 "$recovery_pid"
     ;;
 esac
+case "$journey_test" in
+  StandaloneJourneyTests|StandaloneJourneyTests/testBackDuringSourceLookupNeverStartsPlayback)
+    python3 scripts/fixtures/serve-addon.py --port 42533 --delay-film-sources &
+    delayed_pid=$!
+    wait_for_addon 42533 "$delayed_pid"
+    ;;
+esac
 xcodegen generate --spec apple-tv/project.yml
 xcodebuild -project apple-tv/SittingRoomTV.xcodeproj -scheme SittingRoomTV -configuration Debug -derivedDataPath .agent-work/DerivedData CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= AppIdentifierPrefix=CueTVSimulator. -destination "${1:-platform=tvOS Simulator,name=Apple TV 4K (3rd generation)}" "-only-testing:SittingRoomTVUITests/$journey_test" test
 
@@ -74,4 +83,8 @@ fi
 if [[ -n "$multiple_pid" ]]; then
   curl --fail --silent http://127.0.0.1:42529/request-counts |
     python3 -c 'import json, sys; counts = json.load(sys.stdin); assert counts == {"stream": 1, "announce": 0}, counts; print("The film source picker made one lookup and no tracker requests.")'
+fi
+if [[ -n "$delayed_pid" ]]; then
+  curl --fail --silent http://127.0.0.1:42533/request-counts |
+    python3 -c 'import json, sys; counts = json.load(sys.stdin); assert counts == {"stream": 1, "announce": 0}, counts; print("Leaving the source lookup made no tracker request.")'
 fi
