@@ -55,6 +55,7 @@ struct ShowCover: View {
 struct EpisodeCard: View {
     let video: CoreSnapshot.Video
     let title: String
+    let availability: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -63,6 +64,7 @@ struct EpisodeCard: View {
             if let overview = video.overview, !overview.isEmpty {
                 Text(overview).font(.callout).lineLimit(3).foregroundStyle(.secondary)
             }
+            Text(availability).font(.caption2).foregroundStyle(.secondary)
             if video.watched == true {
                 Label("Watched", systemImage: "checkmark").font(.caption2)
             }

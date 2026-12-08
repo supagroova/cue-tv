@@ -66,6 +66,50 @@ struct StandaloneHome: View {
     @State private var attemptedAutomaticSource = false
     @State private var returnToDetailsAfterPlayback = false
 
+    private struct AvailabilityKey: Hashable {
+        let session: UInt64
+        let addonSequence: UInt64?
+        let kind: String
+        let title: String
+        let video: String
+    }
+
+    private enum CheckedAvailability {
+        case found, empty, unsupported
+
+        var label: String {
+            switch self {
+            case .found: "Source found"
+            case .empty: "No sources found"
+            case .unsupported: "Unsupported sources"
+            }
+        }
+    }
+
+    @State private var checkedAvailability: [AvailabilityKey: CheckedAvailability] = [:]
+
+    private func availabilityKey(_ state: CoreSnapshot.Model, videoID: String) -> AvailabilityKey? {
+        guard let session = model.snapshot?.session, let details = state.details else { return nil }
+        return AvailabilityKey(session: session, addonSequence: state.addonSequence,
+                               kind: details.kind, title: details.id, video: videoID)
+    }
+
+    private func episodeAvailability(_ state: CoreSnapshot.Model, videoID: String) -> String {
+        if !matchingReleases(state, videoID: videoID).isEmpty { return "Source found" }
+        return availabilityKey(state, videoID: videoID).flatMap { checkedAvailability[$0]?.label } ?? "Check sources"
+    }
+
+    private func rememberAvailability(_ state: CoreSnapshot.Model, sources: CoreSnapshot.Sources) {
+        guard !sources.loading, let key = availabilityKey(state, videoID: sources.videoId),
+              let supported = sources.supportedTotal else { return }
+        if checkedAvailability.count >= 128 && checkedAvailability[key] == nil {
+            checkedAvailability.removeAll(keepingCapacity: true)
+        }
+        if supported > 0 { checkedAvailability[key] = .found }
+        else if sources.status == .failed || sources.providerFailed == true { checkedAvailability.removeValue(forKey: key) }
+        else { checkedAvailability[key] = sources.total == 0 ? .empty : .unsupported }
+    }
+
     private struct SourceLoadKey: Equatable {
         let videoID: String
         let sourceCount: Int
@@ -727,7 +771,7 @@ struct StandaloneHome: View {
                                                 Button {
                                                     selectVideo(video, in: details, index: index, revision: state.revision)
                                                 } label: {
-                                                    EpisodeCard(video: video, title: title)
+                                                    EpisodeCard(video: video, title: title, availability: episodeAvailability(state, videoID: video.id))
                                                 }
                                                 .buttonStyle(.card)
                                                 .accessibilityIdentifier("episode-\(video.id)")
@@ -898,6 +942,13 @@ struct StandaloneHome: View {
         }
         .onExitCommand(perform: backAction)
         .onDisappear { episodeTask?.cancel() }
+        .onChange(of: model.snapshot?.session) { _, _ in checkedAvailability.removeAll() }
+        .onChange(of: model.snapshot?.model?.addonSequence) { _, _ in checkedAvailability.removeAll() }
+        .onChange(of: model.snapshot?.model?.sync?.reauthSequence) { _, _ in checkedAvailability.removeAll() }
+        .task(id: screen == .sources ? model.snapshot?.model?.revision : nil) {
+            guard screen == .sources, let state = model.snapshot?.model, let sources = state.sources else { return }
+            rememberAvailability(state, sources: sources)
+        }
         .task(id: automaticPlaybackKey) {
             guard automaticPlaybackKey != nil, let state = model.snapshot?.model, let sources = state.sources else { return }
             let video = state.details?.videos.first { $0.id == sources.videoId }
