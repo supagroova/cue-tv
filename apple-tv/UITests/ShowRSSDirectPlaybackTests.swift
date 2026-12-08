@@ -102,8 +102,16 @@ nonisolated final class ShowRSSDirectPlaybackTests: XCTestCase {
         let episode = app.buttons["episode-tt0000042:2:2"]
         XCTAssertTrue(episode.waitForExistence(timeout: 10))
         XCTAssertTrue(episode.label.contains("Source found"))
-        for _ in 0..<16 where !episode.hasFocus { remote.press(.down) }
-        XCTAssertTrue(episode.hasFocus)
+        let shortcut = app.buttons["title-episodes"]
+        XCTAssertTrue(shortcut.exists)
+        for _ in 0..<12 where !primary.hasFocus && !shortcut.hasFocus { remote.press(.down) }
+        for _ in 0..<12 where !primary.hasFocus && !shortcut.hasFocus { remote.press(.up) }
+        if primary.hasFocus { remote.press(.right) }
+        XCTAssertTrue(shortcut.hasFocus, app.debugDescription)
+        remote.press(.select)
+        let focused = NSPredicate { _, _ in episode.hasFocus }
+        expectation(for: focused, evaluatedWith: nil)
+        waitForExpectations(timeout: 5)
         remote.press(.select)
 
         XCTAssertTrue(app.buttons["source-show-controls"].waitForExistence(timeout: 25))
