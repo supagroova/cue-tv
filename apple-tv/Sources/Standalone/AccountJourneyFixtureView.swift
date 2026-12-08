@@ -6,17 +6,42 @@ import CoreFoundation
 /// Creates a real paused synthetic account; all subsequent controls are production UI.
 struct AccountJourneyFixtureView: View {
     private struct Configuration { let root: URL; let selection: CoreAccountSelection }
+    @State private var showRSS = ShowRSSSubscriptions(file: nil, fetch: fetchFeedFixture)
     @State private var configuration: Configuration?
     @State private var leftovers = false
     @State private var model: StandaloneModel?
     @State private var failed = false
     @State private var cleared = false
     @State private var storageFault: AccountJourneyStorageFault?
+    private nonisolated static func fetchFeedFixture(_ url: URL, limit: Int) async throws -> Data {
+        let body: String
+        switch url.absoluteString {
+        case "https://showrss.info/show/424241.rss", "https://showrss.info/show/424242.rss":
+            let name = url.lastPathComponent == "424242.rss" ? "Owned account series" : "Unmatched fixture title"
+            body = """
+            <rss version="2.0" xmlns:tv="https://showrss.info"><channel><item>
+            <title>\(name) 1x01</title>
+            <tv:external_id>42</tv:external_id><tv:show_name>\(name)</tv:show_name>
+            <link>magnet:?xt=urn:btih:66848a1f4b3f287a33b10509f20da4a086a7910d</link>
+            </item></channel></rss>
+            """
+        case "https://api.tvmaze.com/shows/42":
+            body = #"{"id":42,"name":"Owned account series","externals":{"imdb":"tt0000042"}}"#
+        case "https://api.tvmaze.com/shows/42/akas":
+            body = "[]"
+        default:
+            throw ShowRSSFeed.Failure.unavailable
+        }
+        let bytes = Data(body.utf8)
+        guard bytes.count <= limit else { throw ShowRSSFeed.Failure.invalidFeed }
+        return bytes
+    }
+
     var body: some View {
         Group {
             if cleared { Text(leftovers ? "Account journey cleared leftover data" : "Account journey storage cleared") }
             else if let model, let configuration {
-                StandaloneHome(model: model, makeSignIn: {
+                StandaloneHome(model: model, showRSS: showRSS, makeSignIn: {
                     AccountSignInModel(root: configuration.root, selection: configuration.selection, transport: .fixture(42429))
                 })
             }

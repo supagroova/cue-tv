@@ -1435,3 +1435,9 @@ The isolated Apple TV simulator ran the remote Back and Home journeys with the d
 ### First stream add-on after sign-in
 
 A synthetic account signed in with only a catalog add-on, entered source setup, previewed a fixture stream manifest, and installed it. Done opened Home and Settings still offered sign-out. The fixture recorded one successful sign-in with no repeated authentication. All five account simulator journeys passed together with seven accepted logins, two rejected logins, two accepted uploads and two rejected uploads, as expected. The account fixture serves the new manifest through its existing loopback mapping without changing production routing. All 29 harness tests passed. First-feed onboarding and physical Apple TV verification remain pending.
+
+### First matched feed after sign-in
+
+The simulator signed in with the catalog-only synthetic account. An RSS feed with an unmatched show saved successfully and returned to the source-first prompt when dismissed. A second feed resolved through the fixture TVmaze response, matched an episode, and opened Home with the new show card. The account fixture uses the same feed parser and series matching as production with fixed network responses and an isolated in-memory feed store.
+
+Five showRSS unit tests and both first-source simulator journeys passed together. The account fixture observed two successful sign-ins, one per journey, and no rejected requests or library uploads. All 29 harness tests passed. Physical Apple TV verification remains pending.

@@ -136,23 +136,8 @@ nonisolated final class AccountJourneyTests: XCTestCase {
 
     @MainActor func testFirstStreamAddonOpensHomeWithoutSigningInAgain() throws {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = try signInForFirstSource()
         let remote = XCUIRemote.shared
-        app.launchEnvironment["CUE_ACCOUNT_JOURNEY_FIXTURE"] = "1"
-        app.launchEnvironment["CUE_ACCOUNT_JOURNEY_FIRST_SIGN_IN"] = "1"
-        app.launchEnvironment["CUE_ACCOUNT_JOURNEY_STORAGE"] = UUID().uuidString
-        registerCleanup(app)
-        app.launch()
-        try focus(app.buttons["Sign in to Stremio"], direction: .down)
-        remote.press(.select)
-        let email = app.textFields["account-signin-email"]
-        try focus(email, direction: .down)
-        remote.press(.select)
-        email.typeText("fixture@example.test")
-        remote.press(.menu)
-        try enterPassword("fixture-password", field: app.secureTextFields["account-signin-password"], direction: .down)
-        try focus(app.buttons["account-signin-submit"], direction: .down)
-        remote.press(.select)
 
         try focus(app.buttons["Set up a Stremio stream add-on"], direction: .down)
         remote.press(.select)
@@ -184,6 +169,65 @@ nonisolated final class AccountJourneyTests: XCTestCase {
         XCTAssertFalse(app.buttons["Sign in to Stremio"].exists)
         try openSettings(app)
         XCTAssertTrue(app.buttons["stremio-logout"].exists)
+    }
+
+    @MainActor func testFirstMatchedFeedOpensHomeWithoutSigningInAgain() throws {
+        continueAfterFailure = false
+        let app = try signInForFirstSource()
+        let remote = XCUIRemote.shared
+        let addFeed = app.buttons["Add a showRSS feed"]
+        try focus(addFeed, direction: .down)
+        remote.press(.select)
+        try saveFirstFeed("424241", expectedMatches: 0, in: app)
+        XCTAssertTrue(app.staticTexts["Feed added. There are no matched episodes yet."].waitForExistence(timeout: 5))
+        remote.press(.menu)
+        XCTAssertTrue(addFeed.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(addFeed.hasFocus)
+        remote.press(.select)
+        try saveFirstFeed("424242", expectedMatches: 1, in: app)
+
+        let show = app.buttons["showrss-show-tt0000042"]
+        XCTAssertTrue(show.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(show.label.contains("Owned account series"))
+        XCTAssertTrue(app.buttons["My library"].exists)
+        XCTAssertFalse(app.buttons["Browse anyway"].exists)
+        XCTAssertFalse(app.buttons["Sign in to Stremio"].exists)
+    }
+
+    @MainActor private func saveFirstFeed(_ id: String, expectedMatches: Int, in app: XCUIApplication) throws {
+        let remote = XCUIRemote.shared
+        let field = app.secureTextFields["showrss-feed-url"]
+        try focus(field, direction: .down)
+        remote.press(.select)
+        field.typeText("https://showrss.info/show/\(id).rss")
+        remote.press(.menu)
+        let add = app.buttons["showrss-add-feed"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(app.staticTexts["1 releases · \(expectedMatches) matched shows"].exists)
+        try focus(add, direction: .down)
+        remote.press(.select)
+    }
+
+    @MainActor private func signInForFirstSource() throws -> XCUIApplication {
+        let app = XCUIApplication()
+        let remote = XCUIRemote.shared
+        app.launchEnvironment["CUE_ACCOUNT_JOURNEY_FIXTURE"] = "1"
+        app.launchEnvironment["CUE_ACCOUNT_JOURNEY_FIRST_SIGN_IN"] = "1"
+        app.launchEnvironment["CUE_ACCOUNT_JOURNEY_STORAGE"] = UUID().uuidString
+        registerCleanup(app)
+        app.launch()
+        try focus(app.buttons["Sign in to Stremio"], direction: .down)
+        remote.press(.select)
+        let email = app.textFields["account-signin-email"]
+        try focus(email, direction: .down)
+        remote.press(.select)
+        email.typeText("fixture@example.test")
+        remote.press(.menu)
+        try enterPassword("fixture-password", field: app.secureTextFields["account-signin-password"], direction: .down)
+        try focus(app.buttons["account-signin-submit"], direction: .down)
+        remote.press(.select)
+
+        return app
     }
 
     @MainActor func testUnreadableSelectionRequiresConfirmationAndReturnsToGuest() throws {

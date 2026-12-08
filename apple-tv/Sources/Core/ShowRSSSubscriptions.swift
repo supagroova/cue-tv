@@ -62,10 +62,13 @@ final class ShowRSSSubscriptions {
     private(set) var failed: Set<UUID> = []
     private(set) var storageUnavailable = false
     private let file: URL?
+    private let fetch: ShowRSSFeed.Fetch
     private var attemptedPosterRefresh = false
 
-    init(file: URL? = URL.applicationSupportDirectory.appending(path: "CueShowRSS-v1.json")) {
+    init(file: URL? = URL.applicationSupportDirectory.appending(path: "CueShowRSS-v1.json"),
+         fetch: @escaping ShowRSSFeed.Fetch = ShowRSSFeed.fetch) {
         self.file = file
+        self.fetch = fetch
         guard let file, FileManager.default.fileExists(atPath: file.path) else { return }
         do {
             let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
@@ -95,7 +98,7 @@ final class ShowRSSSubscriptions {
     }
 
     func preview(_ url: URL) async throws -> Feed {
-        try await Self.load(url, previous: nil)
+        try await Self.load(url, previous: nil, fetch: fetch)
     }
 
     func add(_ feed: Feed) throws {
@@ -137,7 +140,7 @@ final class ShowRSSSubscriptions {
         for feed in feeds where !dueOnly || feed.refreshed < cutoff
             || (backfill && feed.series.values.contains { $0.poster == nil }) {
             do {
-                var fresh = try await Self.load(address(for: feed), previous: feed)
+                var fresh = try await Self.load(address(for: feed), previous: feed, fetch: fetch)
                 fresh.url = feed.url
                 try Task.checkCancellation()
                 guard feeds.contains(where: { $0.id == feed.id }) else { continue }
@@ -170,14 +173,14 @@ final class ShowRSSSubscriptions {
         return try ShowRSSFeedSecrets.read(feed.id)
     }
 
-    private nonisolated static func load(_ url: URL, previous: Feed?) async throws -> Feed {
-        let fresh = try await ShowRSSFeed.load(url)
+    private nonisolated static func load(_ url: URL, previous: Feed?, fetch: ShowRSSFeed.Fetch) async throws -> Feed {
+        let fresh = try await ShowRSSFeed.load(url, fetch: fetch)
         var series = previous?.series ?? [:]
         let candidates = Set(fresh.compactMap(\.externalID)).filter { $0 > 0 }.sorted()
         for id in candidates.prefix(24) where series[id]?.poster == nil {
             try Task.checkCancellation()
             do {
-                let match = try await lookup(id)
+                let match = try await lookup(id, fetch: fetch)
                 if let previous = series[id] {
                     guard previous.imdb == match.imdb else { continue }
                     var updated = previous
@@ -208,7 +211,7 @@ final class ShowRSSSubscriptions {
             .filter { $0.isLetter || $0.isNumber }
     }
 
-    private nonisolated static func lookup(_ id: Int) async throws -> Series {
+    private nonisolated static func lookup(_ id: Int, fetch: ShowRSSFeed.Fetch) async throws -> Series {
         struct Record: Decodable {
             struct IDs: Decodable { let imdb: String? }
             struct Artwork: Decodable { let medium: URL? }
@@ -219,10 +222,10 @@ final class ShowRSSSubscriptions {
         }
         struct Alias: Decodable { let name: String }
         let root = URL(string: "https://api.tvmaze.com/shows/\(id)")!
-        let show = try JSONDecoder().decode(Record.self, from: await ShowRSSFeed.fetch(root, limit: 128 * 1024))
+        let show = try JSONDecoder().decode(Record.self, from: await fetch(root, 128 * 1024))
         guard show.id == id, let imdb = show.externals.imdb,
               imdb.wholeMatch(of: /tt[0-9]{7,12}/) != nil else { throw ShowRSSFeed.Failure.invalidFeed }
-        let aliases = try? JSONDecoder().decode([Alias].self, from: await ShowRSSFeed.fetch(root.appending(path: "akas"), limit: 128 * 1024))
+        let aliases = try? JSONDecoder().decode([Alias].self, from: await fetch(root.appending(path: "akas"), 128 * 1024))
         return Series(imdb: imdb, name: String(show.name.prefix(200)),
                       aliases: (aliases ?? []).prefix(100).map { String($0.name.prefix(200)) }, poster: show.image?.medium)
     }
