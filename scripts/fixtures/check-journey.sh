@@ -9,9 +9,11 @@ multiple_pid=""
 recovery_pid=""
 delayed_pid=""
 shelf_pid=""
+seasons_pid=""
 journey_test="${2:-StandaloneJourneyTests}"
 journey_dir=$(mktemp -d "$PWD/.agent-work/journey.XXXXXX")
 cleanup() {
+  [[ -z "$seasons_pid" ]] || kill "$seasons_pid" 2>/dev/null || true
   [[ -z "$shelf_pid" ]] || kill "$shelf_pid" 2>/dev/null || true
   [[ -z "$delayed_pid" ]] || kill "$delayed_pid" 2>/dev/null || true
   [[ -z "$recovery_pid" ]] || kill "$recovery_pid" 2>/dev/null || true
@@ -82,6 +84,13 @@ case "$journey_test" in
     wait_for_addon 42535 "$shelf_pid"
     ;;
 esac
+case "$journey_test" in
+  ShowRSSDirectPlaybackTests|ShowRSSDirectPlaybackTests/testSourceFilterStaysSelectedInAnUnmatchedSeason)
+    python3 scripts/fixtures/serve-addon.py --port 42537 &
+    seasons_pid=$!
+    wait_for_addon 42537 "$seasons_pid"
+    ;;
+esac
 xcodegen generate --spec apple-tv/project.yml
 xcodebuild -project apple-tv/SittingRoomTV.xcodeproj -scheme SittingRoomTV -configuration Debug -derivedDataPath .agent-work/DerivedData CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= AppIdentifierPrefix=CueTVSimulator. -destination "${1:-platform=tvOS Simulator,name=Apple TV 4K (3rd generation)}" "-only-testing:SittingRoomTVUITests/$journey_test" test
 
@@ -102,4 +111,8 @@ fi
 if [[ -n "$shelf_pid" ]]; then
   curl --fail --silent http://127.0.0.1:42535/request-counts |
     python3 -c 'import json, sys; counts = json.load(sys.stdin); assert counts == {"stream": 0, "announce": 0}, counts; print("Shelf focus made zero stream and tracker requests.")'
+fi
+if [[ -n "$seasons_pid" ]]; then
+  curl --fail --silent http://127.0.0.1:42537/request-counts |
+    python3 -c 'import json, sys; counts = json.load(sys.stdin); assert counts == {"stream": 0, "announce": 0}, counts; print("Switching seasons made zero stream and tracker requests.")'
 fi
