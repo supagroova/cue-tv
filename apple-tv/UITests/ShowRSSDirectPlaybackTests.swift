@@ -207,11 +207,19 @@ nonisolated final class ShowRSSDirectPlaybackTests: XCTestCase {
         XCTAssertFalse(playerControls.exists)
         let recovered = app.buttons["Owned recovered episode"]
         XCTAssertTrue(recovered.waitForExistence(timeout: 10), app.debugDescription)
-        for _ in 0..<8 where !recovered.hasFocus { remote.press(.down) }
-        XCTAssertTrue(recovered.hasFocus)
+        remote.press(.menu)
+        let primary = app.buttons["title-primary-play"]
+        XCTAssertTrue(primary.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertEqual(primary.label, "Play first episode")
+        XCTAssertTrue(episode.hasFocus)
+        let episodeShortcut = app.buttons["title-episodes"]
+        for _ in 0..<8 where !primary.hasFocus && !episodeShortcut.hasFocus { remote.press(.up) }
+        if episodeShortcut.hasFocus { remote.press(.left) }
+        XCTAssertTrue(primary.hasFocus, app.debugDescription)
         remote.press(.select)
         XCTAssertTrue(playerControls.waitForExistence(timeout: 25), app.debugDescription)
         remote.press(.up)
+        XCTAssertTrue(identity.exists)
         let clock = app.staticTexts["source-playback-time"]
         XCTAssertTrue(clock.waitForExistence(timeout: 5))
         expectation(for: NSPredicate { _, _ in (clock.playbackSeconds ?? 0) >= 3 }, evaluatedWith: nil)
