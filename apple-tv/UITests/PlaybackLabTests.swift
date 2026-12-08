@@ -5,9 +5,12 @@ nonisolated final class PlaybackLabTests: XCTestCase {
     func testDefaultEntryIsNativeGuestWithoutAndroidPairing() throws {
         let app = XCUIApplication()
         app.launch()
-        XCTAssertTrue(app.staticTexts["Stremio · Guest"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["Popular · movie"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["Popular · series"].exists)
+        let signIn = app.buttons["Sign in to Stremio"]
+        XCTAssertTrue(signIn.waitForExistence(timeout: 10))
+        XCTAssertTrue(signIn.hasFocus)
+        XCTAssertFalse(app.buttons["My library"].exists)
+        XCTAssertFalse(app.buttons["Search"].exists)
+        XCTAssertFalse(app.buttons["Playback Lab"].exists)
         XCTAssertFalse(app.textFields["TV address"].exists)
         XCTAssertFalse(app.secureTextFields["Six-digit connection code"].exists)
         let screenshot = XCTAttachment(screenshot: app.screenshot())
@@ -41,8 +44,9 @@ nonisolated final class PlaybackLabTests: XCTestCase {
         XCTAssertFalse(app.secureTextFields["account-signin-password"].exists)
         // Cancel the broker before completing authentication; guest ownership must survive.
         XCUIRemote.shared.press(.menu)
-        XCTAssertTrue(app.buttons["Popular · movie"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["Stremio · Guest"].exists)
+        XCTAssertTrue(signIn.waitForExistence(timeout: 10))
+        XCTAssertTrue(signIn.hasFocus)
+        XCTAssertFalse(app.buttons["My library"].exists)
     }
 
     @MainActor
