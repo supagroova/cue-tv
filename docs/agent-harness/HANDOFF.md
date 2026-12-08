@@ -1357,3 +1357,7 @@ Selecting Episodes from the series title action row focuses the remembered episo
 ### Source setup and account recovery
 
 Source setup leaves password recovery available and keeps Browse anyway scoped to the current session. The owned account suite passed all four cases, including remote focus after returning from both setup choices, catalog browsing, Settings and logout, failed credential save, and unreadable account selection. The HTTP probe matched six accepted and two rejected logins and two accepted and two rejected uploads. Xcode result: Test-SittingRoomTV-2026.12.08_20-00-13-+0100.xcresult. The harness passed 29 tests. GitHub CI and physical Apple TV verification remain pending.
+
+### Episode filter across seasons
+
+The first verified match establishes the source-only filter for the current title visit. Empty filtered windows keep paging and All episodes available. The owned simulator verified an unmatched season, the empty message and filter focus, and disabling the filter without losing the toggle. The separate season journey also passed source-picker Back focus. Xcode result: Test-SittingRoomTV-2026.12.08_20-08-17-+0100.xcresult. The harness passed 29 tests. GitHub CI and physical Apple TV verification remain pending.

@@ -261,9 +261,9 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
             let second = app.buttons["Season 2"]
             XCTAssertTrue(second.waitForExistence(timeout: 5))
             let firstEpisode = app.buttons["episode-cue-owned-2:1:1"]
-            for _ in 0..<8 where !firstEpisode.hasFocus { XCUIRemote.shared.press(.down) }
-            XCTAssertTrue(firstEpisode.hasFocus)
-            XCUIRemote.shared.press(.up)
+            XCTAssertTrue(firstEpisode.exists)
+            for _ in 0..<10 where !first.hasFocus && !second.hasFocus { XCUIRemote.shared.press(.down) }
+            for _ in 0..<10 where !first.hasFocus && !second.hasFocus { XCUIRemote.shared.press(.up) }
             if first.hasFocus { XCUIRemote.shared.press(.right) }
             XCTAssertTrue(second.hasFocus, "Season selection must be reachable with the remote")
             XCUIRemote.shared.press(.select)

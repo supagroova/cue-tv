@@ -177,7 +177,7 @@ struct StandaloneHome: View {
     @State private var episodeTask: Task<Void, Never>?
     enum Screen: Hashable { case catalogs, search, settings, discover, titles, library, details, sources, feeds }
     enum Row: Hashable {
-        case setupFeed, setupAddon, settingsSources, retrySources, search, searchKind(String), discover, show(String), recent(String), continuing(String), manageFeeds, feedSource(String, String), help, libraryHome, catalog(Int), title(String, String), video(String), movie(String), source(String, Int)
+        case setupFeed, setupAddon, settingsSources, episodeFilter, retrySources, search, searchKind(String), discover, show(String), recent(String), continuing(String), manageFeeds, feedSource(String, String), help, libraryHome, catalog(Int), title(String, String), video(String), movie(String), source(String, Int)
     }
     @FocusState private var focusedRow: Row?
     @State private var rememberedRows: [Screen: Row] = [:]
@@ -777,6 +777,7 @@ struct StandaloneHome: View {
                                 }
                                 let filterChoice = episodeFilter.flatMap { $0.title == details.id ? $0.all : nil }
                                 let showAll = filterChoice ?? matchingRows.isEmpty
+                                let visibleRows = showAll ? episodeRows : matchingRows
                                 if details.status == .ready, details.kind == "series",
                                    let first = episodeRows.first {
                                     let available = episodeRows.filter {
@@ -792,9 +793,8 @@ struct StandaloneHome: View {
                                         }
                                         .accessibilityIdentifier("title-primary-play")
                                         Button("Episodes") {
-                                            let rows = showAll ? episodeRows : matchingRows
-                                            let remembered = rows.first { rememberedRows[.details] == .video($0.element.id) }
-                                            if let episode = remembered ?? rows.first {
+                                            let remembered = visibleRows.first { rememberedRows[.details] == .video($0.element.id) }
+                                            if let episode = remembered ?? visibleRows.first {
                                                 focusedRow = .video(episode.element.id)
                                             }
                                         }
@@ -814,20 +814,23 @@ struct StandaloneHome: View {
                                             }
                                         }.padding(.vertical, 20).padding(.horizontal, 32)
                                     }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .focusSection()
                                 }
-                                if details.kind == "series", !matchingRows.isEmpty || filterChoice == false {
+                                if details.kind == "series", !matchingRows.isEmpty || filterChoice != nil {
                                     Button(showAll ? "Episodes with sources" : "All episodes") {
                                         episodeFilter = (details.id, !showAll)
                                     }
                                     .accessibilityIdentifier("episode-source-filter")
+                                    .focused($focusedRow, equals: .episodeFilter)
                                 }
                                 if !showAll && matchingRows.isEmpty {
-                                    Text("No matched episodes on this page.")
+                                    Text("No matched episodes here. Try another season or show all episodes.")
                                 }
                                 VStack(alignment: .leading, spacing: 18) {
                                     if !details.videos.isEmpty {
                                         episodeShelf("Episodes") {
-                                            ForEach(showAll ? episodeRows : matchingRows, id: \.element.id) { index, video in
+                                            ForEach(visibleRows, id: \.element.id) { index, video in
                                                 let title = video.season.flatMap { season in
                                                     video.episode.map { "S\(season) · E\($0) · \(video.title)" }
                                                 } ?? video.title
@@ -880,14 +883,19 @@ struct StandaloneHome: View {
                                     if details.videoOffset > 0 { Button("Previous episodes") { Task { await model.perform(expectedRevision: state.revision) { try await $0.showDetailsVideos(offset: max(0, details.videoOffset - 24), expectedRevision: $1) } } } }
                                     if details.videoOffset + details.videos.count < details.videoTotal { Button("More episodes") { Task { await model.perform(expectedRevision: state.revision) { try await $0.showDetailsVideos(offset: details.videoOffset + details.videos.count, expectedRevision: $1) } } } }
                                 }.frame(maxWidth: .infinity, alignment: .leading).focusSection()
-                                .onChange(of: details.selectedSeason) { _, _ in
-                                    // The selected season button becomes disabled. Keep the next
-                                    // remote movement in the episode column, not the watched controls.
+                                .onChange(of: matchingRows.map(\.element.id), initial: true) { _, matches in
+                                    if filterChoice == nil && !matches.isEmpty {
+                                        episodeFilter = (details.id, false)
+                                    }
+                                }
+                                .onChange(of: visibleRows.map(\.element.id)) { _, visible in
                                     if let row = rememberedRows[.details],
-                                       details.videos.contains(where: { row == .video($0.id) }) {
+                                       visible.contains(where: { row == .video($0) }) {
                                         focusedRow = row
-                                    } else if let first = details.videos.first {
-                                        focusedRow = .video(first.id)
+                                    } else if let first = visible.first {
+                                        focusedRow = .video(first)
+                                    } else if !showAll {
+                                        focusedRow = .episodeFilter
                                     }
                                 }
                             }
