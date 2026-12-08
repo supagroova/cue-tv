@@ -95,9 +95,9 @@ struct StandaloneHome: View {
                                kind: details.kind, title: details.id, video: videoID)
     }
 
-    private func episodeAvailability(_ state: CoreSnapshot.Model, videoID: String) -> String {
-        if !matchingReleases(state, videoID: videoID).isEmpty { return "Source found" }
-        return availabilityKey(state, videoID: videoID).flatMap { checkedAvailability[$0]?.label } ?? "Check sources"
+    private func episodeAvailability(_ state: CoreSnapshot.Model, videoID: String) -> CheckedAvailability? {
+        if !matchingReleases(state, videoID: videoID).isEmpty { return .found }
+        return availabilityKey(state, videoID: videoID).flatMap { checkedAvailability[$0] }
     }
 
     private func rememberAvailability(_ state: CoreSnapshot.Model, sources: CoreSnapshot.Sources) {
@@ -575,6 +575,21 @@ struct StandaloneHome: View {
         }
     }
 
+    private func titleAction(_ state: CoreSnapshot.Model, video: CoreSnapshot.Video,
+                             resume: CoreSnapshot.SeriesResume?) -> String {
+        if resume != nil { return "Resume" }
+        switch episodeAvailability(state, videoID: video.id) {
+        case .found:
+            guard let season = video.season, let episode = video.episode else { return "Play episode" }
+            if season == 1 && episode == 1 { return "Play first episode" }
+            return "Play S\(season) · E\(episode)"
+        case nil:
+            return "Check sources"
+        case .empty, .unsupported:
+            return "Retry sources"
+        }
+    }
+
     private func selectVideo(_ video: CoreSnapshot.Video, in details: CoreSnapshot.Details,
                              index: Int, revision: UInt64, autoplay: Bool = true) {
         rememberedRows[.details] = .video(video.id)
@@ -742,6 +757,24 @@ struct StandaloneHome: View {
                                     }.id("watched\n" + details.kind + "\n" + details.id)
                                 }
 
+                                let episodeRows = Array(details.videos.enumerated())
+                                let matchingRows = episodeRows.filter {
+                                    !matchingReleases(state, videoID: $0.element.id).isEmpty
+                                }
+                                if details.status == .ready, details.kind == "series",
+                                   let first = episodeRows.first {
+                                    let available = episodeRows.filter {
+                                        episodeAvailability(state, videoID: $0.element.id) == .found
+                                    }
+                                    let resume = state.continuingSeries?.first { progress in
+                                        progress.metaId == details.id && available.contains { $0.element.id == progress.videoId }
+                                    }
+                                    let target = available.first { $0.element.id == resume?.videoId } ?? available.first ?? first
+                                    Button(titleAction(state, video: target.element, resume: resume)) {
+                                        selectVideo(target.element, in: details, index: target.offset, revision: state.revision)
+                                    }
+                                    .accessibilityIdentifier("title-primary-play")
+                                }
                                 if !details.seasons.isEmpty {
                                     ScrollView(.horizontal) {
                                         HStack {
@@ -753,24 +786,6 @@ struct StandaloneHome: View {
                                             }
                                         }.padding(.vertical, 20).padding(.horizontal, 32)
                                     }
-                                }
-                                let episodeRows = Array(details.videos.enumerated())
-                                let matchingRows = episodeRows.filter {
-                                    !matchingReleases(state, videoID: $0.element.id).isEmpty
-                                }
-                                if let candidate = matchingRows.first {
-                                    let resume = state.continuingSeries?.first { progress in
-                                        progress.metaId == details.id && matchingRows.contains { $0.element.id == progress.videoId }
-                                    }
-                                    let target = matchingRows.first { $0.element.id == resume?.videoId } ?? candidate
-                                    let episode = target.element
-                                    let label = episode.season.flatMap { season in
-                                        episode.episode.map { "Play S\(season) · E\($0)" }
-                                    } ?? "Play episode"
-                                    Button(resume == nil ? label : "Resume") {
-                                        selectVideo(episode, in: details, index: target.offset, revision: state.revision)
-                                    }
-                                    .accessibilityIdentifier("title-primary-play")
                                 }
                                 let filterChoice = episodeFilter.flatMap { $0.title == details.id ? $0.all : nil }
                                 let showAll = filterChoice ?? matchingRows.isEmpty
@@ -793,7 +808,7 @@ struct StandaloneHome: View {
                                                 Button {
                                                     selectVideo(video, in: details, index: index, revision: state.revision)
                                                 } label: {
-                                                    EpisodeCard(video: video, title: title, availability: episodeAvailability(state, videoID: video.id))
+                                                    EpisodeCard(video: video, title: title, availability: episodeAvailability(state, videoID: video.id)?.label ?? "Check sources")
                                                 }
                                                 .buttonStyle(.card)
                                                 .accessibilityIdentifier("episode-\(video.id)")

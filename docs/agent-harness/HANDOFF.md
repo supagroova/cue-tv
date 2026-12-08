@@ -1345,3 +1345,7 @@ The catalog-only sign-in and Browse anyway journey passed before the navigation 
 ### Source-first and tvOS browsing · playback focus
 
 The controlled showRSS fixture run on the bounded artwork branch passed feed setup and retry. Direct play advanced and rendered the expected green frame, then failed the episode focus assertion on Back. The focus follow-up resets the content focus scope to the remembered card and removes competing episode defaults. The opt-in `ShowRSSDirectPlaybackTests/testSingleSelectionPlaysMatchedFile` passed on the isolated Apple TV simulator with the owned loopback add-on and peer, including playback, Back to the same episode, and resume after relaunch. The Xcode result is `Test-SittingRoomTV-2026.12.08_19-38-45-+0100.xcresult`. GitHub checks and physical Apple TV verification remain pending.
+
+### Source-aware series title action
+
+The series title action uses exact current episode evidence for Play and Resume. Unknown and previously checked misses offer Check sources or Retry sources. The owned showRSS simulator suite passed all three journeys with feed setup, unmatched-episode retry, and direct playback with focus restoration and resume. The later-only fixture asserted Play S2 · E2. Result: `Test-SittingRoomTV-2026.12.08_19-41-10-+0100.xcresult`. The harness passed 29 tests. GitHub CI and physical Apple TV verification remain pending.
