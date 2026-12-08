@@ -22,12 +22,19 @@ MANIFEST = {
 class Handler(BaseHTTPRequestHandler):
     retry_lock = threading.Lock()
     retry_failed = False
+    request_lock = threading.Lock()
+    request_counts = {"stream": 0, "announce": 0}
     def do_GET(self):
         path = unquote(urlsplit(self.path).path)
+        with Handler.request_lock:
+            if path.startswith("/stream/"):
+                Handler.request_counts["stream"] += 1
+            if path == "/announce":
+                Handler.request_counts["announce"] += 1
         if path == "/showrss-fixture.rss":
             payload = (f'<rss version="2.0" xmlns:tv="https://showrss.info"><channel><item>'
                        f'<title>Owned showRSS 2x02</title><tv:external_id>42</tv:external_id>'
-                       f'<link>magnet:?xt=urn:btih:{INFO_HASH}&amp;tr=http://127.0.0.1:42427/announce</link>'
+                       f'<link>magnet:?xt=urn:btih:{INFO_HASH}&amp;tr=http://127.0.0.1:{self.server.server_port}/announce</link>'
                        '</item></channel></rss>').encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/rss+xml")
@@ -51,7 +58,10 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(payload)
             return
-        if path == "/manifest.json":
+        if path == "/request-counts":
+            with Handler.request_lock:
+                body = Handler.request_counts.copy()
+        elif path == "/manifest.json":
             body = MANIFEST
         elif path.startswith("/catalog/series/owned") and path.endswith(".json"):
             if path == "/catalog/series/owned/search=retry.json":
@@ -62,6 +72,11 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_error(503)
                     return
                 body = {"metas": [{"id": "cue-owned-2", "name": "Needle search result", "type": "series"}]}
+            elif path == "/catalog/series/owned/search=feedcheck.json":
+                body = {"metas": [
+                    {"id": "tt0000042", "name": "Owned feed result", "type": "series"},
+                    {"id": "cue-owned-2", "name": "Catalog-only result", "type": "series"},
+                ]}
             elif path == "/catalog/series/owned/search=needle.json":
                 body = {"metas": [{"id": "cue-owned-2", "name": "Needle search result", "type": "series"}]}
             elif "/search=" in path:
@@ -105,9 +120,10 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--fixture-manifest", type=Path)
+    parser.add_argument("--port", type=int, default=42427)
     args = parser.parse_args()
     if args.fixture_manifest:
         INFO_HASH = json.loads(args.fixture_manifest.read_text())["infoHash"]
         if len(INFO_HASH) != 40 or any(c not in "0123456789abcdef" for c in INFO_HASH):
             raise ValueError("Invalid owned fixture hash")
-    ThreadingHTTPServer(("127.0.0.1", 42427), Handler).serve_forever()
+    ThreadingHTTPServer(("127.0.0.1", args.port), Handler).serve_forever()

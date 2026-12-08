@@ -1361,3 +1361,7 @@ Source setup leaves password recovery available and keeps Browse anyway scoped t
 ### Episode filter across seasons
 
 The first verified match establishes the source-only filter for the current title visit. Empty filtered windows keep paging and All episodes available. The owned simulator verified an unmatched season, the empty message and filter focus, and disabling the filter without losing the toggle. The separate season journey also passed source-picker Back focus. Xcode result: Test-SittingRoomTV-2026.12.08_20-08-17-+0100.xcresult. The harness passed 29 tests. GitHub CI and physical Apple TV verification remain pending.
+
+### General search availability evidence
+
+The three existing owned search journeys passed for empty results, retry after a provider failure, and Back restoring query and focus. The additional feed-match test passed with both the resolved IMDb match and catalog-only title visible, and the badge only on the exact match. The isolated loopback fixture recorded zero stream and zero tracker requests during the search and focus moves. Xcode result: Test-SittingRoomTV-2026.12.08_20-11-53-+0100.xcresult. The harness passed 29 tests. The opt-in journey script now starts and checks the isolated search fixture when this test is selected. GitHub CI and physical Apple TV verification remain pending.
