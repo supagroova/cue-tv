@@ -114,6 +114,20 @@ struct EpisodeCard: View {
     let title: String
     let availability: String
 
+    private var spokenLabel: String {
+        var components: [String] = []
+        if let season = video.season, let episode = video.episode {
+            components.append("Season \(season), episode \(episode)")
+        }
+        components.append(video.title)
+        if let overview = video.overview, !overview.isEmpty {
+            components.append(overview)
+        }
+        components.append(availability)
+        if video.watched == true { components.append("Watched") }
+        return components.joined(separator: ", ")
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             BrowseArtwork(url: video.thumbnail, width: 320, height: 180, symbol: "play.fill")
@@ -129,6 +143,7 @@ struct EpisodeCard: View {
         .frame(width: 320, alignment: .leading)
         .padding(12)
         .accessibilityElement(children: .combine)
+        .accessibilityLabel(spokenLabel)
     }
 }
 

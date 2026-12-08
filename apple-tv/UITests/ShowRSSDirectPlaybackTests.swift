@@ -234,6 +234,12 @@ nonisolated final class ShowRSSDirectPlaybackTests: XCTestCase {
         XCTAssertTrue(show.hasFocus)
         remote.press(.select)
 
+        let matched = app.buttons["episode-tt0000042:2:2"]
+        XCTAssertTrue(matched.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(matched.label.contains("Season 2, episode 2"))
+        XCTAssertTrue(matched.label.contains("An owned playback sample for season 2, episode 2."))
+        XCTAssertTrue(matched.label.contains("Source found"))
+
         let filter = app.buttons["episode-source-filter"]
         XCTAssertTrue(filter.waitForExistence(timeout: 10))
         XCTAssertEqual(filter.label, "All episodes")
@@ -253,6 +259,9 @@ nonisolated final class ShowRSSDirectPlaybackTests: XCTestCase {
         XCTAssertFalse(unmatched.exists)
         remote.press(.select)
         XCTAssertTrue(unmatched.waitForExistence(timeout: 10))
+        XCTAssertTrue(unmatched.label.contains("Season 1, episode 1"))
+        XCTAssertTrue(unmatched.label.contains("Check sources"))
+        XCTAssertFalse(unmatched.label.contains("Source found"))
         XCTAssertEqual(filter.label, "Episodes with sources")
     }
 
