@@ -1431,3 +1431,7 @@ All 56 Core library tests passed, including a held provider request that survive
 ### Home during a source lookup
 
 The isolated Apple TV simulator ran the remote Back and Home journeys with the delayed owned provider. Home put Cue TV into the background. Reactivating the app returned focus to the film's source action without opening playback. Selecting the action again returned the source choices in both journeys. The fixture recorded four stream requests across the two runs and zero tracker requests. Physical Apple TV verification remains pending.
+
+### First stream add-on after sign-in
+
+A synthetic account signed in with only a catalog add-on, entered source setup, previewed a fixture stream manifest, and installed it. Done opened Home and Settings still offered sign-out. The fixture recorded one successful sign-in with no repeated authentication. All five account simulator journeys passed together with seven accepted logins, two rejected logins, two accepted uploads and two rejected uploads, as expected. The account fixture serves the new manifest through its existing loopback mapping without changing production routing. All 29 harness tests passed. First-feed onboarding and physical Apple TV verification remain pending.

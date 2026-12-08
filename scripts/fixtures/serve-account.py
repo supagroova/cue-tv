@@ -8,6 +8,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 MANIFEST = {"id": "org.cue.account-journey", "version": "1.0.0", "name": "Account journey",
             "description": "Owned account fixture", "resources": ["catalog", "meta"],
             "types": ["movie"], "catalogs": [{"id": "owned", "type": "movie", "name": "Owned"}]}
+STREAM_MANIFEST = {"id": "org.cue.account-stream", "version": "1.0.0", "name": "Owned account stream add-on",
+                   "description": "Owned first-source fixture", "resources": ["stream"], "types": ["movie"],
+                   "catalogs": []}
 USER = {"_id": "fixture-user", "email": "fixture@example.test", "lastModified": "2026-01-01T00:00:00Z",
         "dateRegistered": "2026-01-01T00:00:00Z", "premium_expire": None,
         "gdpr_consent": {"tos": True, "privacy": True, "marketing": False, "from": None}}
@@ -32,6 +35,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/probe":
             with self.lock:
                 self.reply(dict(self.counts))
+        elif self.path == "/fixture/stream-addon/manifest.json":
+            self.reply(STREAM_MANIFEST)
         elif self.path == "/fixture/catalog/movie/owned.json":
             self.reply({"metas": [{"id": "account-title", "type": "movie", "name": "Owned account title"}]})
         elif self.path == "/fixture/meta/movie/account-title.json":
