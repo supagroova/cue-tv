@@ -5,9 +5,11 @@ cd "$(dirname "$0")/../.."
 journey_pid=""
 peer_pid=""
 search_pid=""
+multiple_pid=""
 journey_test="${2:-StandaloneJourneyTests}"
 journey_dir=$(mktemp -d "$PWD/.agent-work/journey.XXXXXX")
 cleanup() {
+  [[ -z "$multiple_pid" ]] || kill "$multiple_pid" 2>/dev/null || true
   [[ -z "$search_pid" ]] || kill "$search_pid" 2>/dev/null || true
   [[ -z "$journey_pid" ]] || kill "$journey_pid" 2>/dev/null || true
   [[ -z "$peer_pid" ]] || kill "$peer_pid" 2>/dev/null || true
@@ -15,6 +17,17 @@ cleanup() {
   rm -rf -- "$journey_dir"
 }
 trap cleanup EXIT
+wait_for_addon() {
+  local port="$1" pid="$2"
+  local endpoint="http://127.0.0.1:$port/manifest.json"
+  for _ in {1..20}; do
+    kill -0 "$pid"
+    if curl --fail --silent "$endpoint" >/dev/null; then return; fi
+    sleep 0.1
+  done
+  curl --fail --silent "$endpoint" >/dev/null
+}
+
 python3 scripts/fixtures/generate-journey.py "$journey_dir"
 cargo +1.100.0 build --locked --manifest-path native/cue-torrent/Cargo.toml --example journey_seed --target-dir .agent-work/native-target
 .agent-work/native-target/debug/examples/journey_seed "$journey_dir" >"$journey_dir/peer.log" 2>&1 &
@@ -27,19 +40,19 @@ done
 rg -q 'Journey peer ready' "$journey_dir/peer.log"
 python3 scripts/fixtures/serve-addon.py --fixture-manifest "$journey_dir/manifest.json" &
 journey_pid=$!
-sleep 0.2
-kill -0 "$journey_pid"
-curl --fail --silent http://127.0.0.1:42427/manifest.json >/dev/null
+wait_for_addon 42427 "$journey_pid"
 case "$journey_test" in
   StandaloneJourneyTests|StandaloneJourneyTests/testSearchBadgesOnlyTheExactSavedFeedMatch|StandaloneJourneyTests/testSourceFilterFindsAReleaseBeyondTheFirstPage)
     python3 scripts/fixtures/serve-addon.py --port 42527 &
     search_pid=$!
-    for _ in {1..20}; do
-      kill -0 "$search_pid"
-      if curl --fail --silent http://127.0.0.1:42527/manifest.json >/dev/null; then break; fi
-      sleep 0.1
-    done
-    curl --fail --silent http://127.0.0.1:42527/manifest.json >/dev/null
+    wait_for_addon 42527 "$search_pid"
+    ;;
+esac
+case "$journey_test" in
+  StandaloneJourneyTests|StandaloneJourneyTests/testMovieWithSeveralSourcesOffersAChoice)
+    python3 scripts/fixtures/serve-addon.py --port 42529 --multiple-film-sources &
+    multiple_pid=$!
+    wait_for_addon 42529 "$multiple_pid"
     ;;
 esac
 xcodegen generate --spec apple-tv/project.yml
@@ -48,4 +61,8 @@ xcodebuild -project apple-tv/SittingRoomTV.xcodeproj -scheme SittingRoomTV -conf
 if [[ -n "$search_pid" ]]; then
   curl --fail --silent http://127.0.0.1:42527/request-counts |
     python3 -c 'import json, sys; counts = json.load(sys.stdin); assert counts == {"stream": 0, "announce": 0}, counts; print("Search made zero stream and tracker requests.")'
+fi
+if [[ -n "$multiple_pid" ]]; then
+  curl --fail --silent http://127.0.0.1:42529/request-counts |
+    python3 -c 'import json, sys; counts = json.load(sys.stdin); assert counts == {"stream": 1, "announce": 0}, counts; print("The film source picker made one lookup and no tracker requests.")'
 fi

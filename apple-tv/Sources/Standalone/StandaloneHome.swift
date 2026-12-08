@@ -244,7 +244,9 @@ struct StandaloneHome: View {
               model.snapshot?.model?.revision == state.revision else { return }
         let available = sources.items.filter { $0.kind != .unsupported }
         attemptedAutomaticSource = true
-        guard !available.isEmpty || !releases.isEmpty else { return }
+        let singleAddonSource = available.count == 1 &&
+            (sources.supportedTotal.map { $0 == 1 } ?? (sources.items.count == sources.total))
+        guard !releases.isEmpty || singleAddonSource else { return }
 
         preparingSource = true
         defer { preparingSource = false }
