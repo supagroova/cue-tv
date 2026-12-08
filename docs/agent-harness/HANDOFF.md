@@ -1463,3 +1463,7 @@ The 1080p simulator repeated the matched and unmatched journey with VoiceOver an
 ### Repeated season changes
 
 The simulator cycled twice between an unmatched Season 1 and a matched Season 2 with the source filter enabled. Season 2 showed the exact matched episode. Returning to Season 1 restored focus to the filter and cleared the matched card. Turning off the filter revealed the unchecked episode. The isolated fixture reported zero stream and tracker requests. Xcode result: Test-SittingRoomTV-2026.12.08_22-18-01-+0100.xcresult.
+
+### Play first episode after source recovery
+
+The owned simulator journey installed a stream provider after a source miss on Season 1, Episode 1. The source returned without automatic playback. Back restored focus to the same episode and the title offered Play first episode. Selecting it opened Season 1, Episode 1 and advanced playback from the loopback torrent peer.
