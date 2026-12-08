@@ -1453,3 +1453,9 @@ The shelf sweep and the Add a show setup-and-return journey passed. The before r
 The owned showRSS simulator journey now also opens Resume from the title header after playing the same episode from Continue Watching. The original implementation intermittently fell back to the source list during title resume. Feed preparation now validates the same Core source generation and exact title and video IDs, allowing unrelated snapshot changes while still rejecting another source selection.
 
 Before the fix, two of three repeated simulator runs failed to open the title's saved episode. After rebuilding Core, all three iterations resumed Season 2, Episode 2 and verified that Start from beginning reset the clock. All 56 Core library tests and 29 harness tests passed. GitHub CI and physical Apple TV verification remain pending.
+
+### Episode card accessibility labels
+
+Episode cards expose the full season and episode numbers, title, supplied summary, source status and watched state as a single button label. The matched and unmatched episode journeys verified their different source states, and the watched journey verified that changing one episode did not affect its neighbor. Focus returned to the selected episode after closing sources.
+
+The 1080p simulator repeated the matched and unmatched journey with VoiceOver and Reduce Motion enabled. A temporary debug precondition confirmed UIAccessibility.isVoiceOverRunning before the test and was removed afterward. The test inspected the accessibility labels and remote navigation. It did not record spoken audio. The result is Test-SittingRoomTV-2026.12.08_22-08-48-+0100.xcresult. Physical Apple TV verification remains pending.
