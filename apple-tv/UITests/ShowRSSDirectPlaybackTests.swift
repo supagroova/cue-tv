@@ -95,6 +95,10 @@ nonisolated final class ShowRSSDirectPlaybackTests: XCTestCase {
         XCTAssertTrue(show.hasFocus)
         remote.press(.select)
 
+        let primary = app.buttons["title-primary-play"]
+        XCTAssertTrue(primary.waitForExistence(timeout: 10))
+        XCTAssertEqual(primary.label, "Play S2 · E2")
+
         let episode = app.buttons["episode-tt0000042:2:2"]
         XCTAssertTrue(episode.waitForExistence(timeout: 10))
         XCTAssertTrue(episode.label.contains("Source found"))
