@@ -756,21 +756,8 @@ struct StandaloneHome: View {
                             }
                         case .details:
                             if let details = state.details {
-                                ZStack(alignment: .bottomLeading) {
-                                    if let backdrop = details.background {
-                                        BrowseArtwork(url: backdrop, width: 1100, height: 360, symbol: "tv")
-                                        LinearGradient(colors: [.clear, .black.opacity(0.9)], startPoint: .center, endPoint: .bottom)
-                                            .accessibilityHidden(true)
-                                    }
-                                    VStack(alignment: .leading, spacing: 14) {
-                                        Text(details.name ?? "Title").font(.largeTitle.bold())
-                                        if let description = details.description {
-                                            Text(description).lineLimit(3).foregroundStyle(.secondary)
-                                        }
-                                    }.padding(24)
-                                }
-                                .frame(maxWidth: 1100, alignment: .leading)
-                                .padding(.bottom, 16)
+                                TitleHeader(title: details.name ?? "Title", description: details.description, backdrop: details.background)
+                                    .id(details.id)
                                 if details.status == .loading { ProgressView() }
                                 if pendingEpisode != nil { ProgressView("Opening episode…") }
                                 if details.status == .ready, let member = state.detailsInLibrary {

@@ -1381,3 +1381,7 @@ A film with unchecked availability offers Check sources. A confirmed match offer
 ### Multiple playable add-on sources
 
 Automatic playback requires exactly one supported add-on source across the known result window. For multiple playable add-on sources, Cue TV leaves the source picker open. The owned film fixture returned two supported candidates. The simulator showed both choices and the fixture observed one stream lookup and zero tracker requests before selection. Xcode result: Test-SittingRoomTV-2026.12.08_20-30-27-+0100.xcresult. The harness passed 29 tests. GitHub CI and physical Apple TV verification remain pending.
+
+### Full title summaries
+
+Longer title descriptions can expand and collapse in place. The owned simulator verified focus through expansion and then continued to the second episode page. The captured Title details with expanded summary attachment shows the full text at the simulator's 4K capture size with missing-art fallback. Xcode result: Test-SittingRoomTV-2026.12.08_20-32-29-+0100.xcresult. GitHub CI and physical Apple TV verification remain pending.

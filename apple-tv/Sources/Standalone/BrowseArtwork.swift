@@ -72,6 +72,43 @@ struct ResumeArtwork: View {
     }
 }
 
+struct TitleHeader: View {
+    let title: String
+    let description: String?
+    let backdrop: URL?
+    @State private var showsFullSummary = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            ZStack(alignment: .bottomLeading) {
+                if let backdrop {
+                    BrowseArtwork(url: backdrop, width: 1100, height: 360, symbol: "tv")
+                    LinearGradient(colors: [.clear, .black.opacity(0.9)], startPoint: .center, endPoint: .bottom)
+                        .accessibilityHidden(true)
+                }
+                VStack(alignment: .leading, spacing: 14) {
+                    Text(title).font(.largeTitle.bold())
+                    if let description {
+                        Text(description).lineLimit(showsFullSummary ? nil : 3)
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("title-summary")
+                    }
+                }
+                .padding(24)
+            }
+            if let description, description.count > 160 {
+                Button(showsFullSummary ? "Show less" : "Read full summary") {
+                    showsFullSummary.toggle()
+                }
+                .accessibilityIdentifier("title-summary-toggle")
+                .padding(.leading, 24)
+            }
+        }
+        .frame(maxWidth: 1100, alignment: .leading)
+        .padding(.bottom, 16)
+    }
+}
+
 struct EpisodeCard: View {
     let video: CoreSnapshot.Video
     let title: String
