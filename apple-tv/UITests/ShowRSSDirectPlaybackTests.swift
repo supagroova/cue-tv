@@ -27,6 +27,47 @@ nonisolated final class ShowRSSDirectPlaybackTests: XCTestCase {
         XCTAssertTrue(show.hasFocus)
     }
 
+    @MainActor func testHomeShelfFocusReachesBothEdgesWithoutOpeningAShow() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let remote = XCUIRemote.shared
+        app.launchEnvironment["CUE_JOURNEY_FIXTURE"] = "1"
+        app.launchEnvironment["CUE_JOURNEY_FIXTURE_PORT"] = "42535"
+        app.launchEnvironment["CUE_JOURNEY_HOME_SHELF"] = "1"
+        app.launch()
+        defer { app.terminate() }
+
+        let first = app.buttons["showrss-show-tt0000100"]
+        let last = app.buttons["showrss-show-tt0000107"]
+        let addShow = app.buttons["home-showrss-feeds"]
+        XCTAssertTrue(first.waitForExistence(timeout: 10), app.debugDescription)
+        for _ in 0..<8 where !first.hasFocus { remote.press(.down) }
+        XCTAssertTrue(first.hasFocus, app.debugDescription)
+        XCTAssertTrue(first.label.contains("A long title for the first show in the collection"))
+        captureShelf(app, named: "Home shelf first show focused")
+
+        for _ in 0..<7 where !last.hasFocus { remote.press(.right) }
+        XCTAssertTrue(last.hasFocus, app.debugDescription)
+        XCTAssertTrue(last.label.contains("Harbor"))
+        captureShelf(app, named: "Home shelf last show focused")
+        remote.press(.right)
+        XCTAssertTrue(addShow.hasFocus, app.debugDescription)
+        captureShelf(app, named: "Home shelf add show focused")
+        XCTAssertTrue(app.staticTexts["Your shows"].exists)
+        XCTAssertFalse(app.buttons["source-show-controls"].exists)
+        XCTAssertFalse(app.secureTextFields["showrss-feed-url"].exists)
+
+        for _ in 0..<8 where !first.hasFocus { remote.press(.left) }
+        XCTAssertTrue(first.hasFocus, app.debugDescription)
+    }
+
+    @MainActor private func captureShelf(_ app: XCUIApplication, named name: String) {
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = name
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
+
     @MainActor func testRetryKeepsAnUnmatchedEpisodeSelected() {
         continueAfterFailure = false
         let app = XCUIApplication()

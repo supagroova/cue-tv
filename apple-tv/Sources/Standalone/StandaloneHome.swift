@@ -325,7 +325,7 @@ struct StandaloneHome: View {
                     }
                 }
             }
-            episodeShelf("Your shows") {
+            episodeShelf("Your shows", trailingFocus: .manageFeeds) {
                 ForEach(showRSS.shows) { entry in
                     Button {
                         openFeedShow(entry, revision: state.revision)
@@ -368,14 +368,25 @@ struct StandaloneHome: View {
         }
     }
 
-    private func episodeShelf<Cards: View>(_ title: String, @ViewBuilder cards: () -> Cards) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+    private func episodeShelf<Cards: View>(_ title: String, trailingFocus: Row? = nil,
+                                            @ViewBuilder cards: () -> Cards) -> some View {
+        let content = cards()
+        return VStack(alignment: .leading, spacing: 0) {
             Text(title).font(.title2).padding(.leading, 24)
-            ScrollView(.horizontal) {
-                HStack(spacing: 28, content: cards).padding(24)
+            ScrollViewReader { scroll in
+                ScrollView(.horizontal) {
+                    VStack(alignment: .trailing, spacing: 0) {
+                        HStack(spacing: 28) { content }.padding(24)
+                        Color.clear.frame(width: 1, height: 0).id("shelf-trailing-edge")
+                    }
+                }
+                .onChange(of: focusedRow) { _, row in
+                    guard let trailingFocus, row == trailingFocus else { return }
+                    scroll.scrollTo("shelf-trailing-edge", anchor: .trailing)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .focusSection()
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .focusSection()
         }
     }
 
