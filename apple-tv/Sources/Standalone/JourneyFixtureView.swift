@@ -69,6 +69,20 @@ struct JourneyFixtureView: View {
                         .init(id: "cue-owned-2:2:2", season: 2, episode: 2)
                     ])
                 }
+                if environment["CUE_JOURNEY_HOME_SHELF"] == "1" {
+                    let titles = ["A long title for the first show in the collection", "Beacon", "Cedar",
+                                  "Dune", "Elm", "Fern", "Glacier", "Harbor"]
+                    let hash = "66848a1f4b3f287a33b10509f20da4a086a7910d"
+                    let magnet = URL(string: "magnet:?xt=urn:btih:\(hash)")!
+                    let shows = Dictionary(uniqueKeysWithValues: titles.enumerated().map { index, title in
+                        (index, ShowRSSSubscriptions.Series(imdb: "tt000010\(index)", name: title, aliases: []))
+                    })
+                    let releases = titles.enumerated().map { index, title in
+                        ShowRSSRelease(title: title + " 1x01", externalID: index, magnet: magnet, hash: hash, size: nil)
+                    }
+                    showRSS = ShowRSSSubscriptions(fixture: .init(id: UUID(), url: nil, releases: releases,
+                        series: shows, refreshed: Date()))
+                }
                 owner = service
                 try await service.start()
                 try await installFixtureAddon(service, address: fixtureURL + "/manifest.json", id: "org.cue.journey")

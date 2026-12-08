@@ -1441,3 +1441,9 @@ A synthetic account signed in with only a catalog add-on, entered source setup, 
 The simulator signed in with the catalog-only synthetic account. An RSS feed with an unmatched show saved successfully and returned to the source-first prompt when dismissed. A second feed resolved through the fixture TVmaze response, matched an episode, and opened Home with the new show card. The account fixture uses the same feed parser and series matching as production with fixed network responses and an isolated in-memory feed store.
 
 Five showRSS unit tests and both first-source simulator journeys passed together. The account fixture observed two successful sign-ins, one per journey, and no rejected requests or library uploads. All 29 harness tests passed. Physical Apple TV verification remains pending.
+
+### Focus at the edges of Your shows
+
+The populated simulator fixture contains eight shows with fallback artwork and a long first title. A directional sweep focused the first show, the last show, Add a show, and then the first show again. The fixture recorded zero stream and tracker requests. Before the fix the horizontal viewport clipped the focused Add a show card. The shelf now scrolls fully to its trailing inset on focus. The three after captures show intact focused outlines and readable captions, and the feature panel displays the first show's full title.
+
+The shelf sweep and the Add a show setup-and-return journey passed. The before result is Test-SittingRoomTV-2026.12.08_21-41-06-+0100.xcresult. The after result is Test-SittingRoomTV-2026.12.08_21-44-01-+0100.xcresult. The captures use the Apple TV 4K simulator. Physical display and accessibility settings verification remain pending.
