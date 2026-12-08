@@ -761,6 +761,8 @@ struct StandaloneHome: View {
                                 let matchingRows = episodeRows.filter {
                                     !matchingReleases(state, videoID: $0.element.id).isEmpty
                                 }
+                                let filterChoice = episodeFilter.flatMap { $0.title == details.id ? $0.all : nil }
+                                let showAll = filterChoice ?? matchingRows.isEmpty
                                 if details.status == .ready, details.kind == "series",
                                    let first = episodeRows.first {
                                     let available = episodeRows.filter {
@@ -770,10 +772,22 @@ struct StandaloneHome: View {
                                         progress.metaId == details.id && available.contains { $0.element.id == progress.videoId }
                                     }
                                     let target = available.first { $0.element.id == resume?.videoId } ?? available.first ?? first
-                                    Button(titleAction(state, video: target.element, resume: resume)) {
-                                        selectVideo(target.element, in: details, index: target.offset, revision: state.revision)
+                                    HStack(spacing: 24) {
+                                        Button(titleAction(state, video: target.element, resume: resume)) {
+                                            selectVideo(target.element, in: details, index: target.offset, revision: state.revision)
+                                        }
+                                        .accessibilityIdentifier("title-primary-play")
+                                        Button("Episodes") {
+                                            let rows = showAll ? episodeRows : matchingRows
+                                            let remembered = rows.first { rememberedRows[.details] == .video($0.element.id) }
+                                            if let episode = remembered ?? rows.first {
+                                                focusedRow = .video(episode.element.id)
+                                            }
+                                        }
+                                        .disabled(!showAll && matchingRows.isEmpty)
+                                        .accessibilityIdentifier("title-episodes")
                                     }
-                                    .accessibilityIdentifier("title-primary-play")
+                                    .focusSection()
                                 }
                                 if !details.seasons.isEmpty {
                                     ScrollView(.horizontal) {
@@ -787,8 +801,6 @@ struct StandaloneHome: View {
                                         }.padding(.vertical, 20).padding(.horizontal, 32)
                                     }
                                 }
-                                let filterChoice = episodeFilter.flatMap { $0.title == details.id ? $0.all : nil }
-                                let showAll = filterChoice ?? matchingRows.isEmpty
                                 if details.kind == "series", !matchingRows.isEmpty || filterChoice == false {
                                     Button(showAll ? "Episodes with sources" : "All episodes") {
                                         episodeFilter = (details.id, !showAll)
