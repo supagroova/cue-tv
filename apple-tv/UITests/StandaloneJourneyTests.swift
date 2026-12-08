@@ -19,10 +19,14 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
     @MainActor func testMovieLibraryMembershipCanBeAddedAndRemoved() throws { try movieJourney(library: true) }
     @MainActor func testSavedFilmReopensFromLibraryAndRemovalUpdatesList() throws { try movieJourney(library: true, browseLibrary: true) }
     @MainActor func testFilmWatchedStateCanBeChangedAndSurvivesReturningToDetails() throws { try movieJourney(library: false, watched: true) }
-    @MainActor private func movieJourney(library: Bool, browseLibrary: Bool = false, watched: Bool = false) throws {
+    @MainActor func testMovieWithSeveralSourcesOffersAChoice() throws { try movieJourney(library: false, multiple: true) }
+
+    @MainActor private func movieJourney(library: Bool, browseLibrary: Bool = false, watched: Bool = false,
+                                         multiple: Bool = false) throws {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment["CUE_JOURNEY_FIXTURE"] = "1"
+        if multiple { app.launchEnvironment["CUE_JOURNEY_FIXTURE_PORT"] = "42529" }
         app.launch()
         openCatalogBrowser(app)
         let catalog = app.buttons["browse-catalog-Owned films-movie"]
@@ -105,6 +109,13 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
         for _ in 0..<8 where !choose.hasFocus { XCUIRemote.shared.press(.down) }
         XCTAssertTrue(choose.hasFocus)
         XCUIRemote.shared.press(.select)
+        if multiple {
+            let alternative = app.buttons["Owned alternate film source"]
+            XCTAssertTrue(alternative.waitForExistence(timeout: 10))
+            XCTAssertTrue(app.buttons["Owned film peer fixture"].exists)
+            XCTAssertFalse(app.buttons["source-show-controls"].exists)
+            return
+        }
         XCTAssertTrue(app.buttons["source-show-controls"].waitForExistence(timeout: 25))
         XCUIRemote.shared.press(.up)
         let clock = app.staticTexts["source-playback-time"]

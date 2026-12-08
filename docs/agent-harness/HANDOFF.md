@@ -1377,3 +1377,7 @@ The wide resume card uses an available episode thumbnail or a portrait inset, an
 ### Film title primary action
 
 A film with unchecked availability offers Check sources. A confirmed match offers Play, and a checked miss offers Retry sources. The owned film UI journey passed source selection, advancing playback, return to the same focused Play action and Back to the title cover. Xcode result: Test-SittingRoomTV-2026.12.08_20-28-03-+0100.xcresult. GitHub CI and physical Apple TV verification remain pending.
+
+### Multiple playable add-on sources
+
+Automatic playback requires exactly one supported add-on source across the known result window. For multiple playable add-on sources, Cue TV leaves the source picker open. The owned film fixture returned two supported candidates. The simulator showed both choices and the fixture observed one stream lookup and zero tracker requests before selection. Xcode result: Test-SittingRoomTV-2026.12.08_20-30-27-+0100.xcresult. The harness passed 29 tests. GitHub CI and physical Apple TV verification remain pending.

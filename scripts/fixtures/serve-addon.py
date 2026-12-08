@@ -90,8 +90,11 @@ class Handler(BaseHTTPRequestHandler):
             body = {"meta": {"id": "cue-owned-film", "type": "movie", "name": "Owned film",
                              "description": "Owned film without episode metadata"}}
         elif path == "/stream/movie/cue-owned-film.json":
-            body = {"streams": [{"name": "Owned film peer fixture", "infoHash": INFO_HASH,
-                                 "fileIdx": 0, "sources": ["tracker:http://127.0.0.1:42427/announce"]}]}
+            tracker = f"tracker:http://127.0.0.1:{self.server.server_port}/announce"
+            films = [{"name": "Owned film peer fixture", "infoHash": INFO_HASH, "fileIdx": 0, "sources": [tracker]}]
+            if self.server.multiple_film_sources:
+                films.append({"name": "Owned alternate film source", "infoHash": INFO_HASH, "fileIdx": 1, "sources": [tracker]})
+            body = {"streams": films}
         elif path == "/meta/series/tt0000043.json":
             body = {"meta": {"id": "tt0000043", "type": "series", "name": "Owned paged series", "videos": [
                     {"id": f"tt0000043:1:{episode}", "title": f"Episode {episode}", "season": 1, "episode": episode,
@@ -126,9 +129,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--fixture-manifest", type=Path)
     parser.add_argument("--port", type=int, default=42427)
+    parser.add_argument("--multiple-film-sources", action="store_true")
     args = parser.parse_args()
     if args.fixture_manifest:
         INFO_HASH = json.loads(args.fixture_manifest.read_text())["infoHash"]
         if len(INFO_HASH) != 40 or any(c not in "0123456789abcdef" for c in INFO_HASH):
             raise ValueError("Invalid owned fixture hash")
-    ThreadingHTTPServer(("127.0.0.1", args.port), Handler).serve_forever()
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+    server.multiple_film_sources = args.multiple_film_sources
+    server.serve_forever()
