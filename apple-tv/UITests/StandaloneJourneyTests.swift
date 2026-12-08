@@ -244,16 +244,16 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
         openCatalogBrowser(app)
         let catalog = app.buttons["browse-catalog-Owned series-series"]
         XCTAssertTrue(catalog.waitForExistence(timeout: 20))
-        if !catalog.hasFocus { XCUIRemote.shared.press(.down) }
-        for _ in 0..<20 where !catalog.hasFocus { XCUIRemote.shared.press(.right) }
+        for _ in 0..<8 where !catalog.hasFocus { XCUIRemote.shared.press(.down) }
+        for _ in 0..<8 where !catalog.hasFocus { XCUIRemote.shared.press(.up) }
         XCTAssertTrue(catalog.hasFocus)
         if captureTour { captureScreen(app, named: "Tour 1 - Home and catalogs") }
         XCUIRemote.shared.press(.select)
         let title = app.buttons["Owned series 2"]
         XCTAssertTrue(title.waitForExistence(timeout: 5))
-        XCUIRemote.shared.press(.down)
+        if !title.hasFocus && !app.buttons["Owned series 1"].hasFocus { XCUIRemote.shared.press(.down) }
         for _ in 0..<3 where !title.hasFocus { XCUIRemote.shared.press(.right) }
-        XCTAssertTrue(title.hasFocus)
+        XCTAssertTrue(title.hasFocus, app.debugDescription)
         if captureTour { captureScreen(app, named: "Tour 2 - Catalog titles") }
         XCUIRemote.shared.press(.select)
         if filterSeason {
@@ -273,8 +273,11 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
         }
         let episode = app.buttons["episode-cue-owned-2:2:2"]
         XCTAssertTrue(episode.waitForExistence(timeout: 5))
-        for _ in 0..<12 where !episode.hasFocus { XCUIRemote.shared.press(.down) }
-        XCTAssertTrue(episode.hasFocus)
+        let firstCard = app.buttons[filterSeason ? "episode-cue-owned-2:2:1" : "episode-cue-owned-2:1:1"]
+        for _ in 0..<8 where !episode.hasFocus && !firstCard.hasFocus { XCUIRemote.shared.press(.down) }
+        for _ in 0..<8 where !episode.hasFocus && !firstCard.hasFocus { XCUIRemote.shared.press(.up) }
+        for _ in 0..<8 where !episode.hasFocus { XCUIRemote.shared.press(.right) }
+        XCTAssertTrue(episode.hasFocus, app.debugDescription)
         if captureTour { captureScreen(app, named: "Tour 3 - Details and episodes") }
         if watched {
             XCUIRemote.shared.press(.right)
