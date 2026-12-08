@@ -114,6 +114,8 @@ jobs:
               env.write(f"SIMULATOR_UDID={device['udid']}\n")
           PY
           xcrun simctl list devices available
+      - name: Start simulator boot before toolchain setup
+        run: xcrun simctl boot "$SIMULATOR_UDID"
       - name: Fingerprint simulator native artifact inputs
         id: native-key
         run: |
@@ -149,8 +151,6 @@ jobs:
         run: |
           python3 scripts/native/artifact-cache.py restore torrent "$NATIVE_KEY"
           echo "CUE_TORRENT_CACHE_KEY=$NATIVE_KEY" >> "$GITHUB_ENV"
-      - name: Start simulator boot while fixture seeder builds
-        run: xcrun simctl boot "$SIMULATOR_UDID"
       - name: Install optional media generator
         if: github.event_name == 'workflow_dispatch' && inputs.sustained_playback
         run: brew install ffmpeg
