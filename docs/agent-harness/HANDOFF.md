@@ -1447,3 +1447,9 @@ Five showRSS unit tests and both first-source simulator journeys passed together
 The populated simulator fixture contains eight shows with fallback artwork and a long first title. A directional sweep focused the first show, the last show, Add a show, and then the first show again. The fixture recorded zero stream and tracker requests. Before the fix the horizontal viewport clipped the focused Add a show card. The shelf now scrolls fully to its trailing inset on focus. The three after captures show intact focused outlines and readable captions, and the feature panel displays the first show's full title.
 
 The shelf sweep and the Add a show setup-and-return journey passed. The before result is Test-SittingRoomTV-2026.12.08_21-41-06-+0100.xcresult. The after result is Test-SittingRoomTV-2026.12.08_21-44-01-+0100.xcresult. The captures use the Apple TV 4K simulator. Physical display and accessibility settings verification remain pending.
+
+### Resume from the title and restart from the player
+
+The owned showRSS simulator journey now also opens Resume from the title header after playing the same episode from Continue Watching. The original implementation intermittently fell back to the source list during title resume. Feed preparation now validates the same Core source generation and exact title and video IDs, allowing unrelated snapshot changes while still rejecting another source selection.
+
+Before the fix, two of three repeated simulator runs failed to open the title's saved episode. After rebuilding Core, all three iterations resumed Season 2, Episode 2 and verified that Start from beginning reset the clock. All 56 Core library tests and 29 harness tests passed. GitHub CI and physical Apple TV verification remain pending.
