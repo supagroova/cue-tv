@@ -6,6 +6,7 @@ account_pid=""
 account_case="${2:-all}"
 case "$account_case" in
   all) account_test="AccountJourneyTests" ;;
+  first-feed) account_test="AccountJourneyTests/testFirstMatchedFeedOpensHomeWithoutSigningInAgain" ;;
   first-source) account_test="AccountJourneyTests/testFirstStreamAddonOpensHomeWithoutSigningInAgain" ;;
   failed-save) account_test="AccountJourneyTests/testFailedCredentialSaveRetainsPendingLibraryAndCanRetry" ;;
   *) echo "Unknown account journey case: $account_case" >&2; exit 2 ;;
@@ -38,7 +39,8 @@ with urlopen('http://127.0.0.1:42429/probe', timeout=2) as response:
 expected = {
     "failed-save": dict(accepted_logins=3, rejected_logins=0, accepted_uploads=1, rejected_uploads=1),
     "first-source": dict(accepted_logins=1, rejected_logins=0, accepted_uploads=0, rejected_uploads=0),
-    "all": dict(accepted_logins=7, rejected_logins=2, accepted_uploads=2, rejected_uploads=2),
+    "first-feed": dict(accepted_logins=1, rejected_logins=0, accepted_uploads=0, rejected_uploads=0),
+    "all": dict(accepted_logins=8, rejected_logins=2, accepted_uploads=2, rejected_uploads=2),
 }[sys.argv[1]]
 assert observed == expected, (observed, expected)
 print('Verified expected account login and pending-library upload counts over real HTTP.')

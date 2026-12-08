@@ -45,9 +45,11 @@ nonisolated enum ShowRSSFeed {
             (isPersonal(url) || url.path.wholeMatch(of: /\/show\/[0-9]+\.rss/) != nil)
     }
 
-    static func load(_ url: URL) async throws -> [ShowRSSRelease] {
+    typealias Fetch = @Sendable (URL, Int) async throws -> Data
+
+    static func load(_ url: URL, fetch: Fetch) async throws -> [ShowRSSRelease] {
         guard accepts(url) else { throw Failure.invalidURL }
-        return try await parse(fetch(url, limit: limit))
+        return try await parse(fetch(url, limit))
     }
 
     static func fetch(_ url: URL, limit: Int) async throws -> Data {
