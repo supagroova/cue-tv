@@ -27,7 +27,8 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
         openCatalogBrowser(app)
         let catalog = app.buttons["browse-catalog-Owned films-movie"]
         XCTAssertTrue(catalog.waitForExistence(timeout: 20))
-        for _ in 0..<20 where !catalog.hasFocus { XCUIRemote.shared.press(.right) }
+        for _ in 0..<8 where !catalog.hasFocus { XCUIRemote.shared.press(.down) }
+        for _ in 0..<8 where !catalog.hasFocus { XCUIRemote.shared.press(.up) }
         XCTAssertTrue(catalog.hasFocus)
         XCUIRemote.shared.press(.select)
         let title = app.buttons["Owned film"]
@@ -96,8 +97,9 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
             XCUIRemote.shared.press(.select)
             XCTAssertTrue(mark.waitForExistence(timeout: 5))
         }
-        let choose = app.buttons["Choose source"]
+        let choose = app.buttons["film-primary-play"]
         XCTAssertTrue(choose.waitForExistence(timeout: 5))
+        XCTAssertEqual(choose.label, "Check sources")
         XCTAssertTrue(app.staticTexts["Owned film without episode metadata"].exists)
         XCTAssertFalse(app.buttons["Season 1"].exists)
         for _ in 0..<8 where !choose.hasFocus { XCUIRemote.shared.press(.down) }
@@ -114,6 +116,7 @@ nonisolated final class StandaloneJourneyTests: XCTestCase {
         let restored = NSPredicate { _, _ in choose.exists && choose.hasFocus }
         expectation(for: restored, evaluatedWith: nil)
         waitForExpectations(timeout: 8)
+        XCTAssertEqual(choose.label, "Play")
         XCUIRemote.shared.press(.menu)
         XCTAssertTrue(title.waitForExistence(timeout: 5))
         XCTAssertTrue(title.hasFocus)

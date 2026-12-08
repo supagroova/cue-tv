@@ -1373,3 +1373,7 @@ A known saved feed keeps the source filter available even when the initial Core 
 ### Continue Watching artwork and return from playback
 
 The wide resume card uses an available episode thumbnail or a portrait inset, and converts Core milliseconds to minutes remaining. The simulator captured the focused fallback card with the expected episode caption, one minute remaining, and a visible progress bar. The showRSS playback and relaunch journey passed, including returning to the same episode after the player dismisses. Xcode result: Test-SittingRoomTV-2026.12.08_20-24-27-+0100.xcresult. The capture is retained as Continue Watching with episode progress in the test result. The harness passed 29 tests. GitHub CI and physical Apple TV verification remain pending.
+
+### Film title primary action
+
+A film with unchecked availability offers Check sources. A confirmed match offers Play, and a checked miss offers Retry sources. The owned film UI journey passed source selection, advancing playback, return to the same focused Play action and Back to the title cover. Xcode result: Test-SittingRoomTV-2026.12.08_20-28-03-+0100.xcresult. GitHub CI and physical Apple TV verification remain pending.
